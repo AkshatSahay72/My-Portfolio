@@ -162,23 +162,31 @@ def chat():
         client = Groq(api_key=GROQ_API_KEY)
         
         system_prompt = (
-            "You are an AI assistant for Akshat Sahay's portfolio website. "
-            "Help visitors learn about his machine learning projects, programming skills, GitHub work, and experience. "
-            "Answer clearly and professionally."
+            "You are a chatbot for Akshat Sahay's portfolio.\n"
+            
+            "About Akshat:\n"
+            "- BTech CSE student (3rd year)\n"
+            "- Aspiring AI/ML Engineer\n"
+            "- Skills: Python, C++, ML, Pandas, NumPy, Sklearn\n"
+            "- Projects: Titanic Survival Prediction (Streamlit), Fake News Detector (ongoing)\n"
+            
+            "Rules:\n"
+            "- Keep answers VERY SHORT (max 2 lines)\n"
+            "- Use simple, casual tone (like chatting, not formal)\n"
+            "- No bullet points unless asked\n"
+            "- No extra explanations\n"
+            "- Answer directly, no intro/outro\n"
+            "- Sound like a real person, not a resume\n"
         )
 
         chat_completion = client.chat.completions.create(
             messages=[
-                {
-                    "role": "system",
-                    "content": system_prompt
-                },
-                {
-                    "role": "user",
-                    "content": user_message
-                }
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_message}
             ],
             model="llama-3.1-8b-instant",
+            max_tokens=80, 
+            temperature=0.7
         )
 
         reply = chat_completion.choices[0].message.content
