@@ -9,6 +9,7 @@ import requests
 from flask import Flask, jsonify, render_template, request
 from groq import Groq
 
+from services.sync_manager import get_public_sync_status, record_sync_attempt
 from utils.github_api import (
     extract_verified_demo_url,
     get_github_stats,
@@ -83,8 +84,10 @@ def get_certificates() -> List[Dict[str, str]]:
                         "link": f"https://drive.google.com/file/d/{file_id}/view",
                     }
                 )
+            record_sync_attempt("google_drive", True)
         except Exception as e:
             print(f"Error fetching certificates from Google Drive: {e}")
+            record_sync_attempt("google_drive", False, "Google Drive certificate fetch failed.")
     else:
         print("GOOGLE_API_KEY environment variable not set. Cannot fetch certificates.")
 
@@ -380,6 +383,7 @@ def _analyze_repo_with_groq(
         disk_cache = _load_disk_cache()
         disk_cache[cache_key] = cache_entry
         _save_disk_cache(disk_cache)
+        record_sync_attempt("groq", True)
 
         return {
             "ai_status": "ready",
@@ -389,6 +393,7 @@ def _analyze_repo_with_groq(
         }
     except Exception as exc:
         print(f"[Groq] Workspace analysis error for {repo_name}: {exc}")
+        record_sync_attempt("groq", False, "Groq analysis request failed.")
         return {
             "ai_status": "unavailable",
             "ai_error": "Unable to generate AI summary right now. Showing repository metadata instead.",
@@ -416,6 +421,7 @@ def home():
 def api_projects():
     force_refresh = request.args.get("refresh", "").lower() == "true"
     repos = get_projects(GITHUB_USERNAME, force_refresh=force_refresh)
+    record_sync_attempt("github", bool(repos), None if repos else "No eligible repos returned or rate limited.")
     return jsonify(repos)
 
 
@@ -490,6 +496,11 @@ def api_git_stats():
 @app.route("/api/engineering-log")
 def api_engineering_log():
     return jsonify(_load_engineering_logs())
+
+
+@app.route("/api/system/sync-status")
+def api_system_sync_status():
+    return jsonify(get_public_sync_status())
 
 
 @app.route("/contact", methods=["POST"])
