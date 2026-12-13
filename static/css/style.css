@@ -2294,3 +2294,271 @@ kbd {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+
+/* =========================================
+   Workshop 3.0 — Animated Hero, SVG Arch & Browser Polish
+   ========================================= */
+
+.hero-grid-layout {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 28px;
+    align-items: center;
+}
+
+.overview-profile-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 16px;
+}
+
+.hero-schematic {
+    width: 100%;
+    margin-left: 0;
+    padding: 0;
+    overflow: hidden;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: transform 0.2s ease-out;
+}
+
+.schematic-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--elevated);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.68rem;
+    color: var(--muted);
+}
+
+.schematic-mode-tag {
+    color: var(--accent);
+}
+
+.schematic-stage {
+    position: relative;
+    padding: 10px 12px;
+    background-image:
+        linear-gradient(to right, rgba(48, 54, 49, 0.28) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(48, 54, 49, 0.28) 1px, transparent 1px);
+    background-size: 24px 24px;
+    overflow: hidden;
+}
+
+.schematic-scanline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(217, 154, 66, 0.45), transparent);
+    animation: scanSweep 6s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes scanSweep {
+    0% { top: 0%; opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+}
+
+.schematic-reticle {
+    fill: none;
+    stroke: rgba(48, 54, 49, 0.65);
+    stroke-width: 1;
+    stroke-dasharray: 6 6;
+    transform-origin: 154px 108px;
+    animation: reticleSpin 40s linear infinite;
+}
+
+.schematic-reticle.inner {
+    stroke: rgba(217, 154, 66, 0.22);
+    stroke-dasharray: 3 8;
+    animation-direction: reverse;
+    animation-duration: 28s;
+}
+
+@keyframes reticleSpin {
+    to { transform: rotate(360deg); }
+}
+
+.data-packet {
+    fill: var(--accent);
+}
+
+.data-packet.packet-success {
+    fill: var(--success);
+}
+
+.schematic-node-group.active .schematic-node {
+    stroke: var(--accent);
+    fill: var(--accent-soft);
+}
+
+.schematic-node-group.active .schematic-label {
+    fill: var(--accent);
+}
+
+.schematic-inspector {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.schematic-detail {
+    margin-top: 4px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+/* Project Card Topic Pills */
+
+.card-topics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.topic-tag {
+    padding: 2px 7px;
+    font-size: 0.68rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--muted);
+}
+
+/* Workspace Slide-in Transition */
+
+.project-workspace-overlay {
+    animation: overlayFadeIn 0.2s ease-out;
+}
+
+.project-workspace-panel {
+    animation: panelSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes overlayFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes panelSlideIn {
+    from { transform: translateX(28px); opacity: 0.6; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+/* Clickable Workflow Stage & Detail */
+
+.workflow-step {
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.workflow-step:hover,
+.workflow-step.active {
+    border-color: var(--accent);
+    background: var(--bg);
+}
+
+.workflow-detail {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--accent);
+    border-radius: 6px;
+    font-size: 0.86rem;
+}
+
+/* Dynamic Architecture SVG Diagram */
+
+.arch-diagram-wrap {
+    margin-top: 10px;
+    margin-bottom: 14px;
+    padding: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background-image:
+        linear-gradient(to right, rgba(48, 54, 49, 0.2) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(48, 54, 49, 0.2) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+.pw-arch-svg {
+    width: 100%;
+    height: auto;
+    max-height: 220px;
+    display: block;
+}
+
+.arch-svg-edge {
+    stroke: var(--border);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 4;
+}
+
+.arch-svg-edge.active {
+    stroke: var(--accent);
+    stroke-width: 2;
+    animation: dashFlow 8s linear infinite;
+}
+
+.arch-svg-node {
+    cursor: pointer;
+}
+
+.arch-svg-node rect {
+    fill: var(--surface);
+    stroke: var(--border);
+    stroke-width: 1.5;
+    transition: stroke 0.15s ease, fill 0.15s ease;
+}
+
+.arch-svg-node.active rect,
+.arch-svg-node:hover rect {
+    fill: var(--elevated);
+    stroke: var(--accent);
+}
+
+.arch-svg-node text {
+    fill: var(--text);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    pointer-events: none;
+}
+
+/* Browser Loading Progress */
+
+.browser-loading-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 2px;
+    width: 40%;
+    background: var(--accent);
+    animation: browserLoadSlide 1.1s ease-in-out infinite;
+}
+
+@keyframes browserLoadSlide {
+    0% { left: -40%; }
+    100% { left: 100%; }
+}
+
+@media (max-width: 960px) {
+    .hero-grid-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-schematic {
+        display: block;
+    }
+}

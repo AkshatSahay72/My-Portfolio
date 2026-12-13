@@ -263,6 +263,17 @@
 
       card.appendChild(top);
       card.appendChild(desc);
+      if (Array.isArray(repo.topics) && repo.topics.length) {
+        const topicsEl = document.createElement("div");
+        topicsEl.className = "card-topics";
+        repo.topics.slice(0, 4).forEach((t) => {
+          const span = document.createElement("span");
+          span.className = "topic-tag mono";
+          span.textContent = t;
+          topicsEl.appendChild(span);
+        });
+        card.appendChild(topicsEl);
+      }
       card.appendChild(meta);
 
       // Mini Browser Preview for verified demo URLs (lazy-loaded on click)
@@ -379,6 +390,10 @@
       </a>
     `;
 
+    const loadingBar = document.createElement("div");
+    loadingBar.className = "browser-loading-bar hidden";
+
+    viewport.appendChild(loadingBar);
     viewport.appendChild(placeholder);
     viewport.appendChild(iframe);
     viewport.appendChild(fallback);
@@ -388,30 +403,37 @@
       if (iframe.src) return;
       loadBtn.disabled = true;
       loadBtn.textContent = "Loading...";
+      loadingBar.classList.remove("hidden");
       placeholder.textContent = "Connecting to live deployment...";
 
       let settled = false;
+      const showFallback = (btnLabel) => {
+        if (settled) return;
+        settled = true;
+        loadingBar.classList.add("hidden");
+        placeholder.classList.add("hidden");
+        iframe.classList.add("hidden");
+        fallback.classList.remove("hidden");
+        loadBtn.textContent = btnLabel;
+      };
+
       const timer = setTimeout(() => {
-        if (!settled) {
-          loadBtn.textContent = "Open ↗";
-        }
-      }, 4500);
+        showFallback("Blocked");
+      }, 6500);
 
       iframe.addEventListener("load", () => {
+        if (settled) return;
         settled = true;
         clearTimeout(timer);
+        loadingBar.classList.add("hidden");
         placeholder.classList.add("hidden");
         iframe.classList.remove("hidden");
         loadBtn.textContent = "Loaded";
       });
 
       iframe.addEventListener("error", () => {
-        settled = true;
         clearTimeout(timer);
-        placeholder.classList.add("hidden");
-        iframe.classList.add("hidden");
-        fallback.classList.remove("hidden");
-        loadBtn.textContent = "Blocked";
+        showFallback("Blocked");
       });
 
       iframe.src = demoUrl;
@@ -516,24 +538,169 @@
     });
   }
 
+  function renderWorkflowExplorer(workflow) {
+    const seqEl = document.getElementById("pw-workflow-seq");
+    const detailEl = document.getElementById("pw-workflow-detail");
+    const blockEl = document.getElementById("pw-workflow-block");
+    if (!seqEl || !detailEl) return;
+
+    if (!Array.isArray(workflow) || !workflow.length) {
+      if (blockEl) blockEl.classList.add("hidden");
+      return;
+    }
+    if (blockEl) blockEl.classList.remove("hidden");
+
+    seqEl.innerHTML = "";
+    detailEl.classList.add("hidden");
+
+    function selectStage(stage, idx, btn) {
+      seqEl.querySelectorAll(".workflow-step").forEach((el) => el.classList.remove("active"));
+      btn.classList.add("active");
+      detailEl.classList.remove("hidden");
+      detailEl.innerHTML = `
+        <div class="mono text-accent" style="font-size:0.74rem;margin-bottom:4px;">STAGE ${String(
+          idx + 1
+        ).padStart(2, "0")} // ${escapeHtml(stage.stage)}</div>
+        <p style="margin:0 0 6px;">${escapeHtml(
+          stage.description || "Documented pipeline stage."
+        )}</p>
+        ${
+          stage.input
+            ? `<div class="mono" style="font-size:0.78rem;color:var(--muted);">Input: ${escapeHtml(
+                stage.input
+              )}</div>`
+            : ""
+        }
+        ${
+          stage.output
+            ? `<div class="mono" style="font-size:0.78rem;color:var(--success);margin-top:2px;">Output: ${escapeHtml(
+                stage.output
+              )}</div>`
+            : ""
+        }
+        ${
+          stage.technology
+            ? `<div style="margin-top:6px;"><span class="badge badge-accent mono">${escapeHtml(
+                stage.technology
+              )}</span></div>`
+            : ""
+        }
+      `;
+    }
+
+    workflow.forEach((w, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "workflow-step";
+      btn.innerHTML = `
+        <div class="workflow-step-num mono">STAGE ${String(idx + 1).padStart(2, "0")}</div>
+        <div class="workflow-step-title">${escapeHtml(w.stage)}</div>
+        <div class="workflow-step-desc">${escapeHtml(w.description || "")}</div>
+      `;
+      btn.addEventListener("click", () => selectStage(w, idx, btn));
+      seqEl.appendChild(btn);
+      if (idx === 0) selectStage(w, idx, btn);
+    });
+  }
+
   function renderArchitectureExplorer(archNodes, workflowSteps) {
     const nodesEl = document.getElementById("pw-arch-nodes");
     const detailEl = document.getElementById("pw-arch-detail");
+    const diagramWrap = document.getElementById("pw-arch-diagram-wrap");
+    const svgEl = document.getElementById("pw-arch-svg");
     if (!nodesEl || !detailEl) return;
 
     nodesEl.innerHTML = "";
+    if (svgEl) svgEl.innerHTML = "";
     if (!Array.isArray(archNodes) || !archNodes.length) {
+      if (diagramWrap) diagramWrap.classList.add("hidden");
       const fallbackMsg =
         Array.isArray(workflowSteps) && workflowSteps.length
-          ? "No separate module-level architecture diagram was documented in the README; refer to the documented workflow stages above."
+          ? "No separate module-level architecture diagram was documented in the README; refer to the Workflow Explorer above."
           : "Insufficient architecture details documented in this repository.";
       detailEl.innerHTML = `<p class="mono text-muted">${fallbackMsg}</p>`;
       return;
     }
 
-    function selectNode(node, activeBtn) {
+    if (diagramWrap && svgEl) {
+      diagramWrap.classList.remove("hidden");
+      const count = archNodes.length;
+      const svgW = 640;
+      const svgH = 220;
+      const positions = archNodes.map((_, i) => {
+        const cols = Math.min(count, 4);
+        const row = Math.floor(i / 4);
+        const col = i % 4;
+        const rowCount = Math.ceil(count / 4);
+        const x = ((col + 1) / (cols + 1)) * svgW;
+        const y = rowCount === 1 ? svgH / 2 : 58 + row * 100;
+        return { x, y };
+      });
+
+      const nameToIdx = new Map();
+      archNodes.forEach((n, i) => nameToIdx.set(n.name.toLowerCase(), i));
+
+      // Draw edges first
+      archNodes.forEach((node, i) => {
+        (node.connects_to || []).forEach((targetName) => {
+          const j = nameToIdx.get(String(targetName).toLowerCase());
+          if (j !== undefined && j !== i) {
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", positions[i].x);
+            line.setAttribute("y1", positions[i].y);
+            line.setAttribute("x2", positions[j].x);
+            line.setAttribute("y2", positions[j].y);
+            line.setAttribute("class", "arch-svg-edge");
+            line.setAttribute("data-src", String(i));
+            line.setAttribute("data-dst", String(j));
+            svgEl.appendChild(line);
+          }
+        });
+      });
+
+      // Draw nodes
+      archNodes.forEach((node, i) => {
+        const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        g.setAttribute("class", "arch-svg-node");
+        g.setAttribute("data-idx", String(i));
+        const label = node.name.length > 16 ? node.name.slice(0, 15) + "…" : node.name;
+        const boxW = Math.max(96, label.length * 8 + 20);
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", positions[i].x - boxW / 2);
+        rect.setAttribute("y", positions[i].y - 18);
+        rect.setAttribute("width", boxW);
+        rect.setAttribute("height", 36);
+        rect.setAttribute("rx", 6);
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", positions[i].x);
+        txt.setAttribute("y", positions[i].y + 4);
+        txt.setAttribute("text-anchor", "middle");
+        txt.textContent = label;
+        g.appendChild(rect);
+        g.appendChild(txt);
+        g.addEventListener("click", () => {
+          const btn = nodesEl.querySelectorAll(".arch-node-btn")[i];
+          if (btn) btn.click();
+        });
+        svgEl.appendChild(g);
+      });
+    }
+
+    function selectNode(node, activeBtn, activeIdx) {
       nodesEl.querySelectorAll(".arch-node-btn").forEach((b) => b.classList.remove("active"));
       activeBtn.classList.add("active");
+
+      if (svgEl) {
+        svgEl.querySelectorAll(".arch-svg-node").forEach((g) => {
+          g.classList.toggle("active", g.getAttribute("data-idx") === String(activeIdx));
+        });
+        svgEl.querySelectorAll(".arch-svg-edge").forEach((e) => {
+          const hit =
+            e.getAttribute("data-src") === String(activeIdx) ||
+            e.getAttribute("data-dst") === String(activeIdx);
+          e.classList.toggle("active", hit);
+        });
+      }
 
       const connections =
         Array.isArray(node.connects_to) && node.connects_to.length
@@ -564,9 +731,9 @@
       btn.type = "button";
       btn.className = "arch-node-btn";
       btn.textContent = node.name;
-      btn.addEventListener("click", () => selectNode(node, btn));
+      btn.addEventListener("click", () => selectNode(node, btn, idx));
       nodesEl.appendChild(btn);
-      if (idx === 0) selectNode(node, btn);
+      if (idx === 0) selectNode(node, btn, 0);
     });
   }
 
@@ -606,17 +773,30 @@
       loadBtn.textContent = "Loading...";
       placeholder.textContent = "Connecting to live deployment...";
 
+      let settled = false;
+      const showFallback = () => {
+        if (settled) return;
+        settled = true;
+        placeholder.classList.add("hidden");
+        iframe.classList.add("hidden");
+        fallback.classList.remove("hidden");
+        loadBtn.textContent = "Blocked";
+      };
+
+      const timer = setTimeout(showFallback, 6500);
+
       iframe.onload = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         placeholder.classList.add("hidden");
         iframe.classList.remove("hidden");
         loadBtn.textContent = "Loaded";
       };
 
       iframe.onerror = () => {
-        placeholder.classList.add("hidden");
-        iframe.classList.add("hidden");
-        fallback.classList.remove("hidden");
-        loadBtn.textContent = "Blocked";
+        clearTimeout(timer);
+        showFallback();
       };
 
       iframe.src = demoUrl;
@@ -731,53 +911,42 @@
       : '<span class="mono text-muted">No technologies extracted.</span>';
 
     // Architecture & Workflow Tab
-    const workflowSeq = document.getElementById("pw-workflow-seq");
     const workflow = Array.isArray(analysis.workflow) ? analysis.workflow : [];
-    workflowSeq.innerHTML = workflow.length
-      ? workflow
-          .map(
-            (w, idx) => `
-          <div class="workflow-step">
-            <div class="workflow-step-num mono">STAGE ${String(idx + 1).padStart(2, "0")}</div>
-            <div class="workflow-step-title">${escapeHtml(w.stage)}</div>
-            <div class="workflow-step-desc">${escapeHtml(w.description || "")}</div>
-          </div>`
-          )
-          .join("")
-      : '<span class="mono text-muted">No workflow stages documented in the repository.</span>';
-
+    renderWorkflowExplorer(workflow);
     renderArchitectureExplorer(analysis.architecture, workflow);
 
-    // Technical Details Tab
+    // Technical Details Tab (hide blocks with no documented entries)
+    const compBlock = document.getElementById("pw-components-block");
     const compList = document.getElementById("pw-components-list");
     const comps = Array.isArray(analysis.key_components) ? analysis.key_components : [];
-    compList.innerHTML = comps.length
-      ? comps
-          .map(
-            (c) => `
+    if (compBlock) compBlock.classList.toggle("hidden", !comps.length);
+    compList.innerHTML = comps
+      .map(
+        (c) => `
           <div class="component-item">
             <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(c.name)}</div>
             <div style="font-size:0.84rem;color:var(--muted);">${escapeHtml(c.purpose || "")}</div>
           </div>`
-          )
-          .join("")
-      : '<span class="mono text-muted">No key components documented.</span>';
+      )
+      .join("");
 
-    renderBulletList("pw-decisions-list", analysis.technical_decisions, "No technical decisions documented.");
+    const decisions = Array.isArray(analysis.technical_decisions) ? analysis.technical_decisions : [];
+    const decBlock = document.getElementById("pw-decisions-block");
+    if (decBlock) decBlock.classList.toggle("hidden", !decisions.length);
+    renderBulletList("pw-decisions-list", decisions, "No technical decisions documented.");
+
     const combinedChallenges = [
       ...(Array.isArray(analysis.challenges) ? analysis.challenges : []),
       ...(Array.isArray(analysis.limitations) ? analysis.limitations : []),
     ];
-    renderBulletList(
-      "pw-challenges-list",
-      combinedChallenges,
-      "No challenges or limitations documented."
-    );
-    renderBulletList(
-      "pw-future-list",
-      analysis.future_improvements,
-      "No future improvements documented."
-    );
+    const chalBlock = document.getElementById("pw-challenges-block");
+    if (chalBlock) chalBlock.classList.toggle("hidden", !combinedChallenges.length);
+    renderBulletList("pw-challenges-list", combinedChallenges, "No challenges or limitations documented.");
+
+    const futureItems = Array.isArray(analysis.future_improvements) ? analysis.future_improvements : [];
+    const futBlock = document.getElementById("pw-future-block");
+    if (futBlock) futBlock.classList.toggle("hidden", !futureItems.length);
+    renderBulletList("pw-future-list", futureItems, "No future improvements documented.");
 
     // Repository & Simulation Tab
     setupWorkspaceLiveDemo(repo.demo_url);
@@ -1277,22 +1446,45 @@
      8. Hero Schematic & Engineering Log Accordion
      ===================== */
   function setupHeroSchematic() {
+    const schematic = document.getElementById("hero-schematic");
     const readout = document.getElementById("schematic-readout");
-    const nodes = document.querySelectorAll(".schematic-node-group[data-node]");
-    const links = document.querySelectorAll(".schematic-link");
+    const detail = document.getElementById("schematic-detail");
+    const nodes = document.querySelectorAll(".schematic-node-group[data-id]");
+    const links = document.querySelectorAll(".schematic-link[data-nodes]");
     if (!readout || !nodes.length) return;
 
+    function activateNode(nodeEl) {
+      const id = nodeEl.getAttribute("data-id");
+      const title = nodeEl.getAttribute("data-title") || "System Node";
+      const desc = nodeEl.getAttribute("data-detail") || "";
+
+      nodes.forEach((n) => n.classList.toggle("active", n === nodeEl));
+      links.forEach((l) => {
+        const pair = (l.getAttribute("data-nodes") || "").split(",");
+        l.classList.toggle("link-active", pair.includes(id));
+      });
+      readout.textContent = title;
+      if (detail) detail.textContent = desc;
+    }
+
     nodes.forEach((node) => {
-      const label = node.getAttribute("data-node");
-      node.addEventListener("mouseenter", () => {
-        readout.textContent = label;
-        links.forEach((l) => l.classList.add("link-active"));
-      });
-      node.addEventListener("mouseleave", () => {
-        readout.textContent = "SYS // PIPELINE ACTIVE";
-        links.forEach((l) => l.classList.remove("link-active"));
-      });
+      node.addEventListener("mouseenter", () => activateNode(node));
+      node.addEventListener("click", () => activateNode(node));
     });
+
+    // Subtle cursor parallax (respects reduced-motion)
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (schematic && !prefersReduced) {
+      schematic.addEventListener("mousemove", (e) => {
+        const rect = schematic.getBoundingClientRect();
+        const dx = ((e.clientX - rect.left) / rect.width - 0.5) * 6;
+        const dy = ((e.clientY - rect.top) / rect.height - 0.5) * 6;
+        schematic.style.transform = `perspective(700px) rotateY(${dx}deg) rotateX(${-dy}deg)`;
+      });
+      schematic.addEventListener("mouseleave", () => {
+        schematic.style.transform = "";
+      });
+    }
   }
 
   function setupEngineeringLog() {

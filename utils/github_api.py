@@ -261,21 +261,24 @@ def get_projects(username: str, force_refresh: bool = False) -> List[Dict[str, A
             continue
 
         demo_url = extract_verified_demo_url(repo, readme_info.get("content", ""))
-        eligible.append(
-            _serialize_repo(
-                repo,
-                readme_available=True,
-                demo_url=demo_url,
-            )
+        item = _serialize_repo(
+            repo,
+            readme_available=True,
+            demo_url=demo_url,
         )
+        item["_doc_len"] = len(readme_info.get("content", ""))
+        eligible.append(item)
 
     eligible.sort(
         key=lambda r: (
             r.get("stargazers_count", 0),
+            1 if r.get("_doc_len", 0) >= 300 else 0,
             r.get("pushed_at") or "",
         ),
         reverse=True,
     )
+    for r in eligible:
+        r.pop("_doc_len", None)
 
     _cache_set(cache_key, eligible)
     return eligible

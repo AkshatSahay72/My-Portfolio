@@ -140,26 +140,30 @@
             <section id="overview" class="workspace-section">
                 <div class="section-kicker mono">01 // OVERVIEW</div>
                 <div class="overview-panel">
-                    <div class="overview-profile">
-                        <img
-                            src="{{ url_for('static', filename=profile_image) }}"
-                            alt="Profile picture of Akshat Sahay"
-                            class="profile-avatar"
-                            onerror="this.classList.add('hidden')"
-                        />
-                        <div class="overview-intro">
-                            <div class="overview-badges">
-                                <span class="badge badge-accent mono">
-                                    <span class="pulse-dot" aria-hidden="true"></span>
-                                    AI / ML Engineer in Training
-                                </span>
-                                <span class="badge mono">LPU · B.Tech CSE · CGPA 8.48</span>
+                    <div class="hero-grid-layout">
+                        <div class="hero-left">
+                            <div class="overview-profile-head">
+                                <img
+                                    src="{{ url_for('static', filename=profile_image) }}"
+                                    alt="Profile picture of Akshat Sahay"
+                                    class="profile-avatar"
+                                    onerror="this.classList.add('hidden')"
+                                />
+                                <div>
+                                    <div class="overview-badges">
+                                        <span class="badge badge-accent mono">
+                                            <span class="pulse-dot" aria-hidden="true"></span>
+                                            AI / ML Engineer in Training
+                                        </span>
+                                        <span class="badge mono">LPU · B.Tech CSE · CGPA 8.48</span>
+                                    </div>
+                                    <h1 class="overview-title hero-animate">Akshat Sahay</h1>
+                                </div>
                             </div>
-                            <h1 class="overview-title hero-animate">Akshat Sahay</h1>
                             <p class="overview-lead hero-animate-delay">
-                                Building machine learning pipelines, data-driven applications, and practical Python
-                                systems with Flask and Streamlit. Explore live repositories below to inspect architecture,
-                                workflows, and implementation details.
+                                Designing machine learning pipelines, data-driven applications, and practical Python
+                                systems with Flask and Streamlit. Inspect live repositories below to explore
+                                architecture, workflows, and running deployments.
                             </p>
                             <div class="overview-actions hero-animate-delay-2">
                                 <button type="button" class="btn btn-primary" data-jump="projects">
@@ -174,38 +178,87 @@
                             </div>
                         </div>
 
-                        <!-- Interactive Engineering Workshop Schematic -->
+                        <!-- Interactive Engineering Visualization -->
                         <div class="hero-schematic" id="hero-schematic">
-                            <svg viewBox="0 0 240 180" class="schematic-svg" role="img" aria-label="System pipeline schematic">
-                                <line x1="36" y1="44" x2="118" y2="34" class="schematic-link" data-edge="0" />
-                                <line x1="118" y1="34" x2="202" y2="68" class="schematic-link" data-edge="1" />
-                                <line x1="36" y1="44" x2="68" y2="128" class="schematic-link" data-edge="2" />
-                                <line x1="68" y1="128" x2="164" y2="138" class="schematic-link" data-edge="3" />
-                                <line x1="118" y1="34" x2="164" y2="138" class="schematic-link" data-edge="4" />
-                                <line x1="202" y1="68" x2="164" y2="138" class="schematic-link" data-edge="5" />
+                            <div class="schematic-topbar mono">
+                                <span>WORKSHOP // ARCHITECTURE SCHEMATIC</span>
+                                <span class="schematic-mode-tag">INTERACTIVE DEMO</span>
+                            </div>
+                            <div class="schematic-stage" id="schematic-stage">
+                                <div class="schematic-scanline" aria-hidden="true"></div>
+                                <svg viewBox="0 0 320 220" class="schematic-svg" role="img" aria-label="Interactive engineering pipeline visualization">
+                                    <defs>
+                                        <path id="edge-gh-ast" d="M 52 54 L 154 44" />
+                                        <path id="edge-ast-llm" d="M 154 44 L 264 78" />
+                                        <path id="edge-gh-cache" d="M 52 54 L 84 156" />
+                                        <path id="edge-cache-ui" d="M 84 156 L 218 164" />
+                                        <path id="edge-ast-ui" d="M 154 44 L 218 164" />
+                                        <path id="edge-llm-ui" d="M 264 78 L 218 164" />
+                                    </defs>
 
-                                <g class="schematic-node-group" data-node="GitHub API · Repo Discovery">
-                                    <circle cx="36" cy="44" r="6" class="schematic-node" />
-                                    <text x="36" y="29" text-anchor="middle" class="schematic-label">GH</text>
-                                </g>
-                                <g class="schematic-node-group" data-node="README &amp; File Tree Parser">
-                                    <circle cx="118" cy="34" r="7" class="schematic-node node-accent" />
-                                    <text x="118" y="19" text-anchor="middle" class="schematic-label">AST</text>
-                                </g>
-                                <g class="schematic-node-group" data-node="Groq LLM · Structured JSON">
-                                    <circle cx="202" cy="68" r="6" class="schematic-node" />
-                                    <text x="202" y="53" text-anchor="middle" class="schematic-label">LLM</text>
-                                </g>
-                                <g class="schematic-node-group" data-node="SHA-256 Hash Cache">
-                                    <circle cx="68" cy="128" r="6" class="schematic-node" />
-                                    <text x="68" y="150" text-anchor="middle" class="schematic-label">CACHE</text>
-                                </g>
-                                <g class="schematic-node-group" data-node="Interactive Workspace UI">
-                                    <circle cx="164" cy="138" r="7" class="schematic-node node-success" />
-                                    <text x="164" y="160" text-anchor="middle" class="schematic-label">UI</text>
-                                </g>
-                            </svg>
-                            <div class="schematic-caption mono" id="schematic-readout">SYS // PIPELINE ACTIVE</div>
+                                    <!-- Rotating Calibration Reticle -->
+                                    <circle cx="154" cy="108" r="76" class="schematic-reticle" />
+                                    <circle cx="154" cy="108" r="52" class="schematic-reticle inner" />
+
+                                    <!-- Connection Paths -->
+                                    <use href="#edge-gh-ast" class="schematic-link" data-nodes="gh,ast" />
+                                    <use href="#edge-ast-llm" class="schematic-link" data-nodes="ast,llm" />
+                                    <use href="#edge-gh-cache" class="schematic-link" data-nodes="gh,cache" />
+                                    <use href="#edge-cache-ui" class="schematic-link" data-nodes="cache,ui" />
+                                    <use href="#edge-ast-ui" class="schematic-link" data-nodes="ast,ui" />
+                                    <use href="#edge-llm-ui" class="schematic-link" data-nodes="llm,ui" />
+
+                                    <!-- Moving Data Packets -->
+                                    <circle r="3" class="data-packet">
+                                        <animateMotion dur="3.4s" repeatCount="indefinite">
+                                            <mpath href="#edge-gh-ast" />
+                                        </animateMotion>
+                                    </circle>
+                                    <circle r="3" class="data-packet">
+                                        <animateMotion dur="3.4s" begin="1.1s" repeatCount="indefinite">
+                                            <mpath href="#edge-ast-llm" />
+                                        </animateMotion>
+                                    </circle>
+                                    <circle r="3" class="data-packet packet-success">
+                                        <animateMotion dur="4.2s" begin="0.6s" repeatCount="indefinite">
+                                            <mpath href="#edge-llm-ui" />
+                                        </animateMotion>
+                                    </circle>
+                                    <circle r="2.5" class="data-packet">
+                                        <animateMotion dur="4.6s" begin="1.8s" repeatCount="indefinite">
+                                            <mpath href="#edge-cache-ui" />
+                                        </animateMotion>
+                                    </circle>
+
+                                    <!-- Interactive Nodes -->
+                                    <g class="schematic-node-group" data-id="gh" data-title="GitHub REST API" data-detail="Curates starred, documented repositories and fetches live metadata + file trees.">
+                                        <circle cx="52" cy="54" r="8" class="schematic-node" />
+                                        <text x="52" y="37" text-anchor="middle" class="schematic-label">GITHUB</text>
+                                    </g>
+                                    <g class="schematic-node-group active" data-id="ast" data-title="README &amp; Tree Parser" data-detail="Decodes README documentation, extracts verified demo URLs, and hashes content.">
+                                        <circle cx="154" cy="44" r="9" class="schematic-node node-accent" />
+                                        <text x="154" y="26" text-anchor="middle" class="schematic-label">PARSER</text>
+                                    </g>
+                                    <g class="schematic-node-group" data-id="llm" data-title="Groq LLM Engine" data-detail="Interprets repository docs into validated JSON schemas for architecture &amp; workflow.">
+                                        <circle cx="264" cy="78" r="8" class="schematic-node" />
+                                        <text x="264" y="61" text-anchor="middle" class="schematic-label">GROQ AI</text>
+                                    </g>
+                                    <g class="schematic-node-group" data-id="cache" data-title="SHA-256 Hash Cache" data-detail="Prevents redundant AI calls by serving cached analyses until README or repo updates.">
+                                        <circle cx="84" cy="156" r="8" class="schematic-node" />
+                                        <text x="84" y="180" text-anchor="middle" class="schematic-label">CACHE</text>
+                                    </g>
+                                    <g class="schematic-node-group" data-id="ui" data-title="Workspace &amp; Browsers" data-detail="Renders interactive architecture diagrams, workflow stages, and live iframe previews.">
+                                        <circle cx="218" cy="164" r="9" class="schematic-node node-success" />
+                                        <text x="218" y="188" text-anchor="middle" class="schematic-label">WORKSPACE</text>
+                                    </g>
+                                </svg>
+                            </div>
+                            <div class="schematic-inspector" id="schematic-inspector">
+                                <div class="schematic-caption mono" id="schematic-readout">README &amp; Tree Parser</div>
+                                <div class="schematic-detail" id="schematic-detail">
+                                    Decodes README documentation, extracts verified demo URLs, and hashes content.
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -691,15 +744,22 @@
 
                     <!-- Tab 2: Architecture & Workflow -->
                     <div class="pw-tab-panel" data-pw-panel="architecture">
-                        <div class="surface-box pw-block">
-                            <h3 class="box-title-sm mono">HOW IT WORKS (WORKFLOW)</h3>
+                        <div class="surface-box pw-block" id="pw-workflow-block">
+                            <div class="box-header-row">
+                                <h3 class="box-title-sm mono">WORKFLOW EXPLORER</h3>
+                                <span class="mono text-muted">Click a stage to inspect</span>
+                            </div>
                             <div id="pw-workflow-seq" class="workflow-seq"></div>
+                            <div id="pw-workflow-detail" class="workflow-detail hidden"></div>
                         </div>
 
-                        <div class="surface-box pw-block">
+                        <div class="surface-box pw-block" id="pw-arch-block">
                             <div class="box-header-row">
                                 <h3 class="box-title-sm mono">ARCHITECTURE EXPLORER</h3>
-                                <span class="mono text-muted">Click a component to inspect</span>
+                                <span class="mono text-muted">Select a node to inspect</span>
+                            </div>
+                            <div id="pw-arch-diagram-wrap" class="arch-diagram-wrap hidden">
+                                <svg id="pw-arch-svg" viewBox="0 0 640 220" class="pw-arch-svg" role="img" aria-label="Project architecture diagram"></svg>
                             </div>
                             <div class="arch-explorer">
                                 <div id="pw-arch-nodes" class="arch-nodes"></div>
@@ -712,23 +772,23 @@
 
                     <!-- Tab 3: Technical Details -->
                     <div class="pw-tab-panel" data-pw-panel="technical">
-                        <div class="surface-box pw-block">
+                        <div class="surface-box pw-block" id="pw-components-block">
                             <h3 class="box-title-sm mono">KEY COMPONENTS</h3>
                             <div id="pw-components-list" class="components-list"></div>
                         </div>
 
                         <div class="pw-two-col">
-                            <div class="surface-box pw-block">
+                            <div class="surface-box pw-block" id="pw-decisions-block">
                                 <h3 class="box-title-sm mono">TECHNICAL DECISIONS</h3>
                                 <ul id="pw-decisions-list" class="detail-list"></ul>
                             </div>
-                            <div class="surface-box pw-block">
+                            <div class="surface-box pw-block" id="pw-challenges-block">
                                 <h3 class="box-title-sm mono">CHALLENGES &amp; LIMITATIONS</h3>
                                 <ul id="pw-challenges-list" class="detail-list"></ul>
                             </div>
                         </div>
 
-                        <div class="surface-box pw-block">
+                        <div class="surface-box pw-block" id="pw-future-block">
                             <h3 class="box-title-sm mono">DOCUMENTED FUTURE IMPROVEMENTS</h3>
                             <ul id="pw-future-list" class="detail-list"></ul>
                         </div>

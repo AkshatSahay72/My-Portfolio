@@ -171,7 +171,7 @@ def _as_str_list(val: Any) -> List[str]:
 
 def _normalize_analysis(raw: Dict[str, Any], repo_name: str, repo_files: List[str]) -> Dict[str, Any]:
     workflow_raw = raw.get("workflow")
-    workflow: List[Dict[str, str]] = []
+    workflow: List[Dict[str, Optional[str]]] = []
     if isinstance(workflow_raw, list):
         for item in workflow_raw:
             if isinstance(item, dict) and (item.get("stage") or item.get("name")):
@@ -179,10 +179,15 @@ def _normalize_analysis(raw: Dict[str, Any], repo_name: str, repo_files: List[st
                     {
                         "stage": str(item.get("stage") or item.get("name")).strip(),
                         "description": str(item.get("description") or "").strip(),
+                        "input": str(item.get("input")).strip() if item.get("input") else None,
+                        "output": str(item.get("output")).strip() if item.get("output") else None,
+                        "technology": str(item.get("technology")).strip() if item.get("technology") else None,
                     }
                 )
             elif isinstance(item, str) and item.strip():
-                workflow.append({"stage": item.strip(), "description": ""})
+                workflow.append(
+                    {"stage": item.strip(), "description": "", "input": None, "output": None, "technology": None}
+                )
 
     arch_raw = raw.get("architecture")
     architecture: List[Dict[str, Any]] = []
@@ -331,7 +336,7 @@ def _analyze_repo_with_groq(
         '  "problem": string or null,\n'
         '  "solution": string or null,\n'
         '  "technologies": [string],\n'
-        '  "workflow": [{"stage": string, "description": string}],\n'
+        '  "workflow": [{"stage": string, "description": string, "input": string or null, "output": string or null, "technology": string or null}],\n'
         '  "architecture": [{"name": string, "responsibility": string, "connects_to": [string], "files": [string]}],\n'
         '  "key_components": [{"name": string, "purpose": string}],\n'
         '  "technical_decisions": [string],\n'
