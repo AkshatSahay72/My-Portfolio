@@ -262,18 +262,22 @@
                         </div>
                     </div>
 
-                    <div class="overview-telemetry">
+                    <div class="overview-telemetry" id="system-monitor">
                         <div class="telemetry-item">
-                            <span class="telemetry-label mono">GITHUB SOURCE</span>
+                            <span class="telemetry-label mono">ELIGIBLE REPOS</span>
                             <span class="telemetry-value mono" id="overview-repo-count">Syncing...</span>
                         </div>
                         <div class="telemetry-item">
-                            <span class="telemetry-label mono">PRIMARY STACK</span>
-                            <span class="telemetry-value mono">Python · C++ · Flask · ML</span>
+                            <span class="telemetry-label mono">VERIFIED DEMOS</span>
+                            <span class="telemetry-value mono" id="overview-demo-count">--</span>
                         </div>
                         <div class="telemetry-item">
-                            <span class="telemetry-label mono">WORKSPACE MODE</span>
-                            <span class="telemetry-value mono">Live GitHub + Groq Analysis</span>
+                            <span class="telemetry-label mono">LAST GITHUB SYNC</span>
+                            <span class="telemetry-value mono" id="overview-last-sync">--</span>
+                        </div>
+                        <div class="telemetry-item">
+                            <span class="telemetry-label mono">API CONNECTION</span>
+                            <span class="telemetry-value mono" id="overview-api-state">CONNECTING</span>
                         </div>
                     </div>
                 </div>
@@ -343,30 +347,43 @@
                 </div>
             </section>
 
-            <!-- 3. Projects Explorer -->
-            <section id="projects" class="workspace-section">
+            <!-- 3. Projects Explorer (Engineering Workbench) -->
+            <section id="projects" class="workspace-section workbench-section">
+                <div class="workbench-backdrop" aria-hidden="true">
+                    <div class="workbench-scanline"></div>
+                </div>
                 <div class="section-header">
                     <div>
-                        <div class="section-kicker mono">03 // PROJECT EXPLORER</div>
-                        <h2 class="section-title">Dynamic Repository Workspace</h2>
+                        <div class="section-kicker mono">
+                            <span class="pulse-dot" aria-hidden="true"></span>
+                            03 // INSPECTION WORKBENCH
+                        </div>
+                        <h2 class="section-title">Dynamic Repository Workbench</h2>
                         <p class="section-subtitle">
-                            Click any repository to open its workspace window — dynamically fetching its README,
-                            file tree, and AI-analyzed architecture.
+                            Equipment inspection bay for curated, starred, and documented repositories. Select any
+                            module to launch its interactive workspace.
                         </p>
                     </div>
-                    <button type="button" class="btn btn-ghost mono" id="refresh-projects-btn" title="Refresh GitHub repositories">
-                        ↻ Sync GitHub
-                    </button>
+                    <div class="workbench-status-group">
+                        <span class="mono workbench-count-badge" id="workbench-result-count">0 ACTIVE</span>
+                        <button type="button" class="btn btn-ghost mono" id="refresh-projects-btn" title="Refresh GitHub repositories">
+                            ↻ Sync GitHub
+                        </button>
+                    </div>
                 </div>
 
-                <!-- Explorer Controls -->
-                <div class="explorer-toolbar">
+                <!-- Command Console Search & Filters -->
+                <div class="explorer-toolbar command-console">
                     <div class="explorer-search-wrap">
+                        <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
                         <input
                             type="search"
                             id="project-search-input"
                             class="explorer-input"
-                            placeholder="Search repositories, descriptions, or topics..."
+                            placeholder="Filter workbench by repository, stack, or topic..."
                             autocomplete="off"
                         />
                     </div>

@@ -194,6 +194,10 @@
 
     grid.innerHTML = "";
     const moreBtn = document.getElementById("projects-more-btn");
+    const resultBadge = document.getElementById("workbench-result-count");
+    if (resultBadge) {
+      resultBadge.textContent = `${filtered.length} / ${state.projects.length} ACTIVE`;
+    }
 
     if (!filtered.length) {
       grid.innerHTML =
@@ -224,6 +228,14 @@
       card.tabIndex = 0;
       card.setAttribute("role", "button");
       card.setAttribute("aria-label", `Open workspace for ${repo.name}`);
+
+      card.innerHTML = `
+        <span class="card-corner tl" aria-hidden="true"></span>
+        <span class="card-corner tr" aria-hidden="true"></span>
+        <span class="card-corner bl" aria-hidden="true"></span>
+        <span class="card-corner br" aria-hidden="true"></span>
+        <div class="card-scan-sweep" aria-hidden="true"></div>
+      `;
 
       const top = document.createElement("div");
       top.className = "explorer-card-top";
@@ -276,18 +288,22 @@
       }
       card.appendChild(meta);
 
-      // Mini Browser Preview for verified demo URLs (lazy-loaded on click)
+      // Consistent Visual Bay on every card
+      const visualBay = document.createElement("div");
+      visualBay.className = "card-visual-bay";
       if (repo.demo_url) {
-        const browserEl = createMiniBrowser(repo.demo_url, repo.name, true);
-        card.appendChild(browserEl);
+        visualBay.appendChild(createMiniBrowser(repo.demo_url, repo.name, true));
+      } else {
+        visualBay.appendChild(createTelemetryBay(repo));
       }
+      card.appendChild(visualBay);
 
       const actions = document.createElement("div");
       actions.className = "explorer-card-actions";
 
       const hint = document.createElement("span");
       hint.className = "explore-hint mono";
-      hint.textContent = "Open Workspace →";
+      hint.textContent = "Inspect Workspace →";
       actions.appendChild(hint);
 
       const extLinks = document.createElement("div");
@@ -319,17 +335,60 @@
       actions.appendChild(extLinks);
       card.appendChild(actions);
 
-      card.addEventListener("click", () => openProjectWorkspace(repo.name));
+      card.addEventListener("click", () => openProjectWorkspace(repo.name, false, card));
       card.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          openProjectWorkspace(repo.name);
+          openProjectWorkspace(repo.name, false, card);
         }
       });
 
       grid.appendChild(card);
       setTimeout(() => card.classList.add("card-visible"), Math.min(idx * 55, 330));
     });
+  }
+
+  function createTelemetryBay(repo) {
+    const bay = document.createElement("div");
+    bay.className = "card-telemetry-bay";
+    const langLabel = (repo.language || "CODE").toUpperCase().slice(0, 10);
+    const topicLabel = ((repo.topics && repo.topics[0]) || "MODULE").toUpperCase().slice(0, 10);
+
+    bay.innerHTML = `
+      <div class="telemetry-bay-head mono">
+        <span>REPO TELEMETRY</span>
+        <span style="color:var(--success);">README VERIFIED</span>
+      </div>
+      <svg viewBox="0 0 260 70" class="telemetry-bay-svg" aria-hidden="true">
+        <path id="tb-${escapeHtml(repo.name)}" d="M 28 35 L 130 35 L 232 35" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="4 4" fill="none" />
+        <circle r="2.5" fill="var(--accent)">
+          <animateMotion dur="3s" repeatCount="indefinite">
+            <mpath href="#tb-${escapeHtml(repo.name)}" />
+          </animateMotion>
+        </circle>
+        <circle cx="28" cy="35" r="5" fill="var(--surface)" stroke="var(--muted)" stroke-width="1.5" />
+        <text x="28" y="56" text-anchor="middle" fill="var(--muted)" font-family="IBM Plex Mono" font-size="8">${escapeHtml(langLabel)}</text>
+        <circle cx="130" cy="35" r="6" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5" />
+        <text x="130" y="56" text-anchor="middle" fill="var(--accent)" font-family="IBM Plex Mono" font-size="8">${escapeHtml(topicLabel)}</text>
+        <circle cx="232" cy="35" r="5" fill="var(--surface)" stroke="var(--success)" stroke-width="1.5" />
+        <text x="232" y="56" text-anchor="middle" fill="var(--success)" font-family="IBM Plex Mono" font-size="8">DOCS</text>
+      </svg>
+      <div class="telemetry-bay-grid mono">
+        <div class="telemetry-bay-cell">
+          <span>BRANCH</span>
+          <span>${escapeHtml(repo.default_branch || "main")}</span>
+        </div>
+        <div class="telemetry-bay-cell">
+          <span>FORKS</span>
+          <span>${repo.forks_count || 0}</span>
+        </div>
+        <div class="telemetry-bay-cell">
+          <span>STATUS</span>
+          <span>${repo.archived ? "ARCHIVED" : "ACTIVE"}</span>
+        </div>
+      </div>
+    `;
+    return bay;
   }
 
   function createMiniBrowser(demoUrl, repoName, compact = false) {
@@ -345,6 +404,10 @@
     controls.setAttribute("aria-hidden", "true");
     controls.innerHTML = "<i></i><i></i><i></i>";
 
+    const connDot = document.createElement("span");
+    connDot.className = "browser-conn-dot";
+    connDot.title = "Connection idle";
+
     const urlBar = document.createElement("span");
     urlBar.className = "browser-url mono";
     urlBar.textContent = demoUrl.replace(/^https?:\/\//, "");
@@ -355,6 +418,16 @@
     loadBtn.className = "btn btn-ghost btn-sm mono";
     loadBtn.textContent = "Preview";
 
+    const expandBtn = document.createElement("button");
+    expandBtn.type = "button";
+    expandBtn.className = "btn btn-ghost btn-sm mono";
+    expandBtn.textContent = "⤢";
+    expandBtn.title = "Inspect in workspace";
+    expandBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openProjectWorkspace(repoName);
+    });
+
     const extBtn = document.createElement("a");
     extBtn.href = demoUrl;
     extBtn.target = "_blank";
@@ -364,8 +437,10 @@
     extBtn.title = "Open externally";
 
     toolbar.appendChild(controls);
+    toolbar.appendChild(connDot);
     toolbar.appendChild(urlBar);
     toolbar.appendChild(loadBtn);
+    if (compact) toolbar.appendChild(expandBtn);
     toolbar.appendChild(extBtn);
 
     const viewport = document.createElement("div");
@@ -403,6 +478,8 @@
       if (iframe.src) return;
       loadBtn.disabled = true;
       loadBtn.textContent = "Loading...";
+      connDot.className = "browser-conn-dot connecting";
+      connDot.title = "Connecting...";
       loadingBar.classList.remove("hidden");
       placeholder.textContent = "Connecting to live deployment...";
 
@@ -410,6 +487,8 @@
       const showFallback = (btnLabel) => {
         if (settled) return;
         settled = true;
+        connDot.className = "browser-conn-dot blocked";
+        connDot.title = "Embedding blocked";
         loadingBar.classList.add("hidden");
         placeholder.classList.add("hidden");
         iframe.classList.add("hidden");
@@ -425,6 +504,8 @@
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        connDot.className = "browser-conn-dot connected";
+        connDot.title = "Connected";
         loadingBar.classList.add("hidden");
         placeholder.classList.add("hidden");
         iframe.classList.remove("hidden");
@@ -447,6 +528,10 @@
   async function loadProjects(forceRefresh = false) {
     const grid = document.getElementById("projects-explorer-grid");
     const countEl = document.getElementById("overview-repo-count");
+    const demoCountEl = document.getElementById("overview-demo-count");
+    const lastSyncEl = document.getElementById("overview-last-sync");
+    const apiStateEl = document.getElementById("overview-api-state");
+
     try {
       const url = forceRefresh ? "/api/projects?refresh=true" : "/api/projects";
       const res = await fetch(url);
@@ -454,15 +539,24 @@
       const repos = await res.json();
       state.projects = Array.isArray(repos) ? repos : [];
 
-      if (countEl) {
-        countEl.textContent = `${state.projects.length} Public Repositories`;
+      const demoCount = state.projects.filter((r) => Boolean(r.demo_url)).length;
+      if (countEl) countEl.textContent = `${state.projects.length} Eligible`;
+      if (demoCountEl) demoCountEl.textContent = `${demoCount} Live`;
+      if (lastSyncEl) lastSyncEl.textContent = new Date().toLocaleTimeString();
+      if (apiStateEl) {
+        apiStateEl.textContent = "ONLINE // 200 OK";
+        apiStateEl.style.color = "var(--success)";
       }
 
       populateFilters(state.projects);
       renderProjectExplorer();
     } catch (err) {
       console.error(err);
-      if (countEl) countEl.textContent = "GitHub Unavailable";
+      if (countEl) countEl.textContent = "Unavailable";
+      if (apiStateEl) {
+        apiStateEl.textContent = "DEGRADED";
+        apiStateEl.style.color = "var(--danger)";
+      }
       if (grid) {
         grid.innerHTML =
           '<div class="surface-box mono text-muted">Unable to load repositories from GitHub right now.</div>';
@@ -640,20 +734,37 @@
       const nameToIdx = new Map();
       archNodes.forEach((n, i) => nameToIdx.set(n.name.toLowerCase(), i));
 
-      // Draw edges first
+      // Directional arrow marker
+      const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+      defs.innerHTML = `
+        <marker id="arch-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#D99A42" />
+        </marker>
+      `;
+      svgEl.appendChild(defs);
+
+      // Draw edges & data packets
       archNodes.forEach((node, i) => {
         (node.connects_to || []).forEach((targetName) => {
           const j = nameToIdx.get(String(targetName).toLowerCase());
           if (j !== undefined && j !== i) {
-            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-            line.setAttribute("x1", positions[i].x);
-            line.setAttribute("y1", positions[i].y);
-            line.setAttribute("x2", positions[j].x);
-            line.setAttribute("y2", positions[j].y);
-            line.setAttribute("class", "arch-svg-edge");
-            line.setAttribute("data-src", String(i));
-            line.setAttribute("data-dst", String(j));
-            svgEl.appendChild(line);
+            const pathId = `arch-edge-${i}-${j}`;
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("id", pathId);
+            path.setAttribute("d", `M ${positions[i].x} ${positions[i].y} L ${positions[j].x} ${positions[j].y}`);
+            path.setAttribute("class", "arch-svg-edge");
+            path.setAttribute("marker-end", "url(#arch-arrow)");
+            path.setAttribute("data-src", String(i));
+            path.setAttribute("data-dst", String(j));
+            svgEl.appendChild(path);
+
+            const packet = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            packet.setAttribute("r", "2.8");
+            packet.setAttribute("class", "arch-packet hidden");
+            packet.setAttribute("data-src", String(i));
+            packet.setAttribute("data-dst", String(j));
+            packet.innerHTML = `<animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#${pathId}" /></animateMotion>`;
+            svgEl.appendChild(packet);
           }
         });
       });
@@ -699,6 +810,12 @@
             e.getAttribute("data-src") === String(activeIdx) ||
             e.getAttribute("data-dst") === String(activeIdx);
           e.classList.toggle("active", hit);
+        });
+        svgEl.querySelectorAll(".arch-packet").forEach((p) => {
+          const hit =
+            p.getAttribute("data-src") === String(activeIdx) ||
+            p.getAttribute("data-dst") === String(activeIdx);
+          p.classList.toggle("hidden", !hit);
         });
       }
 
@@ -996,9 +1113,16 @@
     }
   }
 
-  async function openProjectWorkspace(repoName, forceRefresh = false) {
+  async function openProjectWorkspace(repoName, forceRefresh = false, sourceCardEl = null) {
     if (!repoName) return;
     state.activeRepo = repoName;
+
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (sourceCardEl && !prefersReduced) {
+      sourceCardEl.classList.add("inspecting");
+      await new Promise((resolve) => setTimeout(resolve, 220));
+      sourceCardEl.classList.remove("inspecting");
+    }
 
     const overlay = document.getElementById("project-workspace-overlay");
     const loadingEl = document.getElementById("pw-loading");
@@ -1031,6 +1155,12 @@
       renderWorkspaceData(data);
       loadingEl.classList.add("hidden");
       contentEl.classList.remove("hidden");
+      contentEl.querySelectorAll(".pw-block").forEach((blk, idx) => {
+        blk.classList.remove("pw-stagger");
+        void blk.offsetWidth;
+        blk.style.animationDelay = `${Math.min(idx * 45, 220)}ms`;
+        blk.classList.add("pw-stagger");
+      });
     } catch (err) {
       console.error(err);
       loadingEl.classList.add("hidden");
