@@ -232,11 +232,19 @@
       title.className = "explorer-card-title";
       title.textContent = repo.name || "unnamed-repo";
 
+      const indexBadge = document.createElement("span");
+      indexBadge.className = "explorer-card-index mono";
+      indexBadge.textContent = `PRJ-${String(idx + 1).padStart(2, "0")}`;
+
+      const titleWrap = document.createElement("div");
+      titleWrap.appendChild(indexBadge);
+      titleWrap.appendChild(title);
+
       const stars = document.createElement("span");
       stars.className = "explorer-card-stars mono";
       stars.textContent = `★ ${repo.stargazers_count || 0}`;
 
-      top.appendChild(title);
+      top.appendChild(titleWrap);
       top.appendChild(stars);
 
       const desc = document.createElement("p");
@@ -446,6 +454,19 @@
     const sortSelect = document.getElementById("project-sort-select");
     const refreshBtn = document.getElementById("refresh-projects-btn");
     const moreBtn = document.getElementById("projects-more-btn");
+    const grid = document.getElementById("projects-explorer-grid");
+
+    document.querySelectorAll(".view-btn[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-view");
+        document.querySelectorAll(".view-btn[data-view]").forEach((b) => {
+          b.classList.toggle("active", b === btn);
+        });
+        if (grid) {
+          grid.classList.toggle("list-mode", mode === "list");
+        }
+      });
+    });
 
     if (moreBtn) {
       moreBtn.addEventListener("click", () => {
@@ -1252,8 +1273,48 @@
       .replace(/'/g, "&#39;");
   }
 
+  /* =====================
+     8. Hero Schematic & Engineering Log Accordion
+     ===================== */
+  function setupHeroSchematic() {
+    const readout = document.getElementById("schematic-readout");
+    const nodes = document.querySelectorAll(".schematic-node-group[data-node]");
+    const links = document.querySelectorAll(".schematic-link");
+    if (!readout || !nodes.length) return;
+
+    nodes.forEach((node) => {
+      const label = node.getAttribute("data-node");
+      node.addEventListener("mouseenter", () => {
+        readout.textContent = label;
+        links.forEach((l) => l.classList.add("link-active"));
+      });
+      node.addEventListener("mouseleave", () => {
+        readout.textContent = "SYS // PIPELINE ACTIVE";
+        links.forEach((l) => l.classList.remove("link-active"));
+      });
+    });
+  }
+
+  function setupEngineeringLog() {
+    document.querySelectorAll(".log-entry-trigger").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const row = trigger.closest(".log-entry-row");
+        if (!row) return;
+        const body = row.querySelector(".log-entry-body");
+        const chevron = trigger.querySelector(".log-chevron");
+        if (!body) return;
+        const isOpen = !body.classList.contains("hidden");
+        body.classList.toggle("hidden", isOpen);
+        trigger.setAttribute("aria-expanded", String(!isOpen));
+        if (chevron) chevron.textContent = isOpen ? "+" : "−";
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     setupNavigation();
+    setupHeroSchematic();
+    setupEngineeringLog();
     setupExplorerControls();
     setupProjectWorkspace();
     setupCommandPalette();

@@ -14,6 +14,14 @@
     --radius: 8px;
     --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* Typography Scale */
+    --text-hero: clamp(1.75rem, 2.8vw, 2.25rem);
+    --text-h2: 1.4rem;
+    --text-h3: 1.02rem;
+    --text-body: 0.9375rem;
+    --text-meta: 0.8rem;
+    --text-label: 0.72rem;
 }
 
 *,
@@ -1889,5 +1897,400 @@ kbd {
 @media (max-width: 720px) {
     .project-browser-card {
         display: none;
+    }
+}
+
+
+/* =========================================
+   Workshop 2.0 — Instrument & Layout Polish
+   ========================================= */
+
+.overview-title {
+    font-size: var(--text-hero);
+}
+
+.section-title {
+    font-size: var(--text-h2);
+}
+
+/* Interactive Hero Schematic */
+
+.schematic-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    fill: var(--muted);
+    letter-spacing: 0.08em;
+    pointer-events: none;
+}
+
+.schematic-node-group {
+    cursor: pointer;
+}
+
+.schematic-node-group:hover .schematic-node {
+    stroke: var(--accent);
+    fill: var(--accent-soft);
+}
+
+.schematic-node-group:hover .schematic-label {
+    fill: var(--accent);
+}
+
+.schematic-link.link-active {
+    stroke: var(--accent);
+    stroke-opacity: 0.85;
+}
+
+/* Specification Sheet (About & Skills) */
+
+.about-spec-layout {
+    display: grid;
+    grid-template-columns: 1fr 1.35fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.spec-narrative {
+    padding-left: 16px;
+    border-left: 2px solid var(--accent);
+}
+
+.spec-label {
+    font-size: var(--text-label);
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    margin-bottom: 10px;
+}
+
+.spec-narrative p {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: var(--text-body);
+}
+
+.spec-narrative p:last-child {
+    margin-bottom: 0;
+}
+
+.spec-table {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.spec-row {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    gap: 14px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+}
+
+.spec-row:last-child {
+    border-bottom: none;
+}
+
+.spec-key {
+    font-size: var(--text-label);
+    letter-spacing: 0.06em;
+    color: var(--muted);
+}
+
+.spec-val {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.spec-chip {
+    padding: 3px 9px;
+    font-size: 0.8rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.spec-chip:hover {
+    border-color: var(--amber-muted);
+    color: var(--accent);
+}
+
+/* Project Explorer View Toggle & List Mode */
+
+.view-toggle {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface);
+}
+
+.view-btn {
+    padding: 7px 11px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.74rem;
+    cursor: pointer;
+}
+
+.view-btn.active {
+    background: var(--elevated);
+    color: var(--accent);
+}
+
+.explorer-card {
+    position: relative;
+}
+
+.explorer-card::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: -1px;
+    width: 10px;
+    height: 10px;
+    border-top: 2px solid transparent;
+    border-left: 2px solid transparent;
+    border-top-left-radius: var(--radius);
+    transition: border-color 0.2s ease;
+    pointer-events: none;
+}
+
+.explorer-card:hover::before {
+    border-top-color: var(--accent);
+    border-left-color: var(--accent);
+}
+
+.explorer-card-index {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+}
+
+.projects-explorer-grid.list-mode {
+    grid-template-columns: 1fr;
+    gap: 8px;
+}
+
+.projects-explorer-grid.list-mode .explorer-card {
+    padding: 14px 18px;
+    gap: 6px;
+}
+
+.projects-explorer-grid.list-mode .project-browser-card {
+    display: none;
+}
+
+/* Certificate Verification Ledger */
+
+.cert-ledger {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.cert-ledger-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    transition: background-color 0.15s ease;
+}
+
+.cert-ledger-row:last-child {
+    border-bottom: none;
+}
+
+.cert-ledger-row:hover {
+    background: var(--elevated);
+}
+
+.cert-ledger-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.cert-index {
+    font-size: 0.74rem;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.cert-ledger-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-shrink: 0;
+}
+
+.cert-verified {
+    font-size: 0.7rem;
+    color: var(--success);
+}
+
+/* Segmented Telemetry Readout (#git-stats-grid) */
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 18px;
+}
+
+.stats-grid .stat-card {
+    border: none;
+    border-radius: 0;
+    border-right: 1px solid var(--border);
+    background: transparent;
+    padding: 16px 14px;
+}
+
+.stats-grid .stat-card:last-child {
+    border-right: none;
+}
+
+/* Engineering Log Ledger (Collapsible R&D Changelog) */
+
+.log-ledger {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.log-entry-row {
+    border-bottom: 1px solid var(--border);
+}
+
+.log-entry-row:last-child {
+    border-bottom: none;
+}
+
+.log-entry-trigger {
+    width: 100%;
+    padding: 15px 18px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s ease;
+}
+
+.log-entry-trigger:hover {
+    background: var(--elevated);
+}
+
+.log-entry-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.log-id {
+    font-size: 0.74rem;
+    color: var(--accent);
+}
+
+.log-chevron {
+    font-size: 1.05rem;
+    color: var(--muted);
+    flex-shrink: 0;
+}
+
+.log-entry-body {
+    padding: 0 18px 18px;
+    border-top: 1px solid rgba(48, 54, 49, 0.5);
+}
+
+/* Contact Dispatch Console */
+
+.contact-console {
+    display: grid;
+    grid-template-columns: 0.9fr 1.3fr;
+    gap: 20px;
+    align-items: start;
+}
+
+.channel-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.channel-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.78rem;
+    transition: border-color 0.15s ease;
+}
+
+.channel-item span:first-child {
+    color: var(--muted);
+}
+
+.channel-item:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    text-decoration: none;
+}
+
+/* Responsive Overrides for Workshop 2.0 */
+
+@media (max-width: 1024px) {
+    .about-spec-layout,
+    .contact-console {
+        grid-template-columns: 1fr;
+    }
+
+    .stats-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .stats-grid .stat-card {
+        border-bottom: 1px solid var(--border);
+    }
+}
+
+@media (max-width: 720px) {
+    .spec-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .cert-ledger-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }

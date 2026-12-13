@@ -174,22 +174,38 @@
                             </div>
                         </div>
 
-                        <!-- Engineering Workshop Node Schematic -->
-                        <div class="hero-schematic" aria-hidden="true">
-                            <svg viewBox="0 0 220 180" class="schematic-svg">
-                                <line x1="40" y1="45" x2="115" y2="35" class="schematic-link" />
-                                <line x1="115" y1="35" x2="180" y2="80" class="schematic-link" />
-                                <line x1="40" y1="45" x2="70" y2="125" class="schematic-link" />
-                                <line x1="70" y1="125" x2="155" y2="140" class="schematic-link" />
-                                <line x1="115" y1="35" x2="155" y2="140" class="schematic-link" />
-                                <line x1="180" y1="80" x2="155" y2="140" class="schematic-link" />
-                                <circle cx="40" cy="45" r="5" class="schematic-node" />
-                                <circle cx="115" cy="35" r="6" class="schematic-node node-accent" />
-                                <circle cx="180" cy="80" r="5" class="schematic-node" />
-                                <circle cx="70" cy="125" r="5" class="schematic-node" />
-                                <circle cx="155" cy="140" r="6" class="schematic-node node-success" />
+                        <!-- Interactive Engineering Workshop Schematic -->
+                        <div class="hero-schematic" id="hero-schematic">
+                            <svg viewBox="0 0 240 180" class="schematic-svg" role="img" aria-label="System pipeline schematic">
+                                <line x1="36" y1="44" x2="118" y2="34" class="schematic-link" data-edge="0" />
+                                <line x1="118" y1="34" x2="202" y2="68" class="schematic-link" data-edge="1" />
+                                <line x1="36" y1="44" x2="68" y2="128" class="schematic-link" data-edge="2" />
+                                <line x1="68" y1="128" x2="164" y2="138" class="schematic-link" data-edge="3" />
+                                <line x1="118" y1="34" x2="164" y2="138" class="schematic-link" data-edge="4" />
+                                <line x1="202" y1="68" x2="164" y2="138" class="schematic-link" data-edge="5" />
+
+                                <g class="schematic-node-group" data-node="GitHub API · Repo Discovery">
+                                    <circle cx="36" cy="44" r="6" class="schematic-node" />
+                                    <text x="36" y="29" text-anchor="middle" class="schematic-label">GH</text>
+                                </g>
+                                <g class="schematic-node-group" data-node="README &amp; File Tree Parser">
+                                    <circle cx="118" cy="34" r="7" class="schematic-node node-accent" />
+                                    <text x="118" y="19" text-anchor="middle" class="schematic-label">AST</text>
+                                </g>
+                                <g class="schematic-node-group" data-node="Groq LLM · Structured JSON">
+                                    <circle cx="202" cy="68" r="6" class="schematic-node" />
+                                    <text x="202" y="53" text-anchor="middle" class="schematic-label">LLM</text>
+                                </g>
+                                <g class="schematic-node-group" data-node="SHA-256 Hash Cache">
+                                    <circle cx="68" cy="128" r="6" class="schematic-node" />
+                                    <text x="68" y="150" text-anchor="middle" class="schematic-label">CACHE</text>
+                                </g>
+                                <g class="schematic-node-group" data-node="Interactive Workspace UI">
+                                    <circle cx="164" cy="138" r="7" class="schematic-node node-success" />
+                                    <text x="164" y="160" text-anchor="middle" class="schematic-label">UI</text>
+                                </g>
                             </svg>
-                            <div class="schematic-caption mono">SYS // PIPELINE ACTIVE</div>
+                            <div class="schematic-caption mono" id="schematic-readout">SYS // PIPELINE ACTIVE</div>
                         </div>
                     </div>
 
@@ -210,18 +226,18 @@
                 </div>
             </section>
 
-            <!-- 2. About & Skills -->
+            <!-- 2. About & Skills (Specification Sheet Layout) -->
             <section id="about" class="workspace-section">
                 <div class="section-header">
                     <div>
-                        <div class="section-kicker mono">02 // ABOUT &amp; SKILLS</div>
-                        <h2 class="section-title">Engineering Background</h2>
+                        <div class="section-kicker mono">02 // SPECIFICATION SHEET</div>
+                        <h2 class="section-title">About &amp; Technical Stack</h2>
                     </div>
                 </div>
 
-                <div class="about-grid">
-                    <div class="surface-box about-summary">
-                        <h3 class="box-title">Summary</h3>
+                <div class="about-spec-layout">
+                    <div class="spec-narrative">
+                        <div class="spec-label mono">ENGINEER PROFILE</div>
                         <p>
                             AI/ML engineer in training with hands-on experience in machine learning projects, data
                             analysis, and building ML applications using Python. Currently pursuing a B.Tech in Computer
@@ -233,42 +249,42 @@
                         </p>
                     </div>
 
-                    <div class="skills-matrix">
-                        <div class="surface-box skill-group">
-                            <div class="skill-group-title mono">PROGRAMMING</div>
-                            <ul class="skill-list">
-                                <li>Python</li>
-                                <li>C++</li>
-                                <li>Java</li>
-                            </ul>
+                    <div class="spec-table" role="region" aria-label="Technical skills matrix">
+                        <div class="spec-row">
+                            <div class="spec-key mono">LANGUAGES</div>
+                            <div class="spec-val">
+                                <span class="spec-chip">Python</span>
+                                <span class="spec-chip">C++</span>
+                                <span class="spec-chip">Java</span>
+                            </div>
                         </div>
-                        <div class="surface-box skill-group">
-                            <div class="skill-group-title mono">MACHINE LEARNING &amp; DATA</div>
-                            <ul class="skill-list">
-                                <li>Data Cleaning</li>
-                                <li>Exploratory Data Analysis</li>
-                                <li>Basic Statistics</li>
-                                <li>Supervised Learning</li>
-                            </ul>
+                        <div class="spec-row">
+                            <div class="spec-key mono">ML &amp; DATA</div>
+                            <div class="spec-val">
+                                <span class="spec-chip">Data Cleaning</span>
+                                <span class="spec-chip">Exploratory Data Analysis</span>
+                                <span class="spec-chip">Basic Statistics</span>
+                                <span class="spec-chip">Supervised Learning</span>
+                            </div>
                         </div>
-                        <div class="surface-box skill-group">
-                            <div class="skill-group-title mono">TOOLS &amp; FRAMEWORKS</div>
-                            <ul class="skill-list">
-                                <li>Git &amp; GitHub</li>
-                                <li>MySQL</li>
-                                <li>Jupyter Notebook</li>
-                                <li>Streamlit &amp; Flask</li>
-                                <li>Power BI &amp; Excel</li>
-                                <li>Docker (Basic)</li>
-                            </ul>
+                        <div class="spec-row">
+                            <div class="spec-key mono">INFRA &amp; TOOLS</div>
+                            <div class="spec-val">
+                                <span class="spec-chip">Git &amp; GitHub</span>
+                                <span class="spec-chip">MySQL</span>
+                                <span class="spec-chip">Jupyter Notebook</span>
+                                <span class="spec-chip">Streamlit &amp; Flask</span>
+                                <span class="spec-chip">Power BI &amp; Excel</span>
+                                <span class="spec-chip">Docker (Basic)</span>
+                            </div>
                         </div>
-                        <div class="surface-box skill-group">
-                            <div class="skill-group-title mono">COMPUTER SCIENCE</div>
-                            <ul class="skill-list">
-                                <li>Data Structures &amp; Algorithms</li>
-                                <li>Object-Oriented Programming</li>
-                                <li>DBMS Basics</li>
-                            </ul>
+                        <div class="spec-row">
+                            <div class="spec-key mono">CS CORE</div>
+                            <div class="spec-val">
+                                <span class="spec-chip">Data Structures &amp; Algorithms</span>
+                                <span class="spec-chip">Object-Oriented Programming</span>
+                                <span class="spec-chip">DBMS Basics</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -309,6 +325,10 @@
                             <option value="updated">Sort: Recently Updated</option>
                             <option value="stars">Sort: Most Stars</option>
                         </select>
+                        <div class="view-toggle" role="group" aria-label="Project layout view">
+                            <button type="button" class="view-btn active mono" data-view="grid" title="Grid view">GRID</button>
+                            <button type="button" class="view-btn mono" data-view="list" title="Compact spec list">LIST</button>
+                        </div>
                     </div>
                 </div>
 
@@ -350,13 +370,19 @@
                 </div>
 
                 {% if certificates %}
-                <div class="certificates-grid">
+                <div class="cert-ledger">
                     {% for cert in certificates %}
-                    <div class="surface-box cert-card">
-                        <div class="cert-name">{{ cert.name }}</div>
-                        <a href="{{ cert.link }}" target="_blank" rel="noreferrer" class="btn btn-secondary btn-sm mono">
-                            View Certificate ↗
-                        </a>
+                    <div class="cert-ledger-row">
+                        <div class="cert-ledger-left">
+                            <span class="cert-index mono">CERT-{{ "%02d" % loop.index }}</span>
+                            <span class="cert-name">{{ cert.name }}</span>
+                        </div>
+                        <div class="cert-ledger-right">
+                            <span class="cert-verified mono">VERIFIED // DRIVE</span>
+                            <a href="{{ cert.link }}" target="_blank" rel="noreferrer" class="btn btn-secondary btn-sm mono">
+                                Inspect ↗
+                            </a>
+                        </div>
                     </div>
                     {% endfor %}
                 </div>
@@ -464,32 +490,38 @@
                 </div>
             </section>
 
-            <!-- 7. Engineering Log -->
+            <!-- 7. Engineering Log (R&D Changelog) -->
             <section id="engineering-log" class="workspace-section">
                 <div class="section-header">
                     <div>
-                        <div class="section-kicker mono">07 // ENGINEERING LOG</div>
-                        <h2 class="section-title">Notes, Architecture Decisions &amp; Lessons</h2>
+                        <div class="section-kicker mono">07 // R&amp;D CHANGELOG</div>
+                        <h2 class="section-title">Engineering Log</h2>
                     </div>
                 </div>
 
-                <div class="log-list" id="engineering-log-list">
+                <div class="log-ledger" id="engineering-log-list">
                     {% if engineering_logs %}
                         {% for entry in engineering_logs %}
-                        <article class="surface-box log-entry">
-                            <div class="log-meta mono">
-                                <span class="log-date">{{ entry.date }}</span>
-                                <span class="badge">{{ entry.tag }}</span>
+                        <article class="log-entry-row">
+                            <button type="button" class="log-entry-trigger" aria-expanded="{{ 'true' if loop.first else 'false' }}">
+                                <div class="log-entry-head">
+                                    <span class="log-id mono">{{ entry.id | upper }}</span>
+                                    <span class="log-date mono">{{ entry.date }}</span>
+                                    <span class="badge mono">{{ entry.tag }}</span>
+                                    <h3 class="log-title">{{ entry.title }}</h3>
+                                </div>
+                                <span class="log-chevron mono">{{ '−' if loop.first else '+' }}</span>
+                            </button>
+                            <div class="log-entry-body {{ '' if loop.first else 'hidden' }}">
+                                <p class="log-summary">{{ entry.summary }}</p>
+                                {% if entry.details %}
+                                <ul class="log-details">
+                                    {% for detail in entry.details %}
+                                    <li>{{ detail }}</li>
+                                    {% endfor %}
+                                </ul>
+                                {% endif %}
                             </div>
-                            <h3 class="log-title">{{ entry.title }}</h3>
-                            <p class="log-summary">{{ entry.summary }}</p>
-                            {% if entry.details %}
-                            <ul class="log-details">
-                                {% for detail in entry.details %}
-                                <li>{{ detail }}</li>
-                                {% endfor %}
-                            </ul>
-                            {% endif %}
                         </article>
                         {% endfor %}
                     {% else %}
@@ -498,43 +530,66 @@
                 </div>
             </section>
 
-            <!-- 8. Contact -->
+            <!-- 8. Contact (Dispatch Console) -->
             <section id="contact" class="workspace-section">
                 <div class="section-header">
                     <div>
-                        <div class="section-kicker mono">08 // CONTACT</div>
-                        <h2 class="section-title">Send a Message</h2>
-                        <p class="section-subtitle">Delivered directly via Resend API.</p>
+                        <div class="section-kicker mono">08 // DISPATCH CONSOLE</div>
+                        <h2 class="section-title">Contact</h2>
                     </div>
                 </div>
 
-                <div class="surface-box contact-box">
-                    <form id="contact-form" class="contact-form">
-                        <div class="form-grid">
-                            <div class="form-field">
-                                <label for="contact-name" class="mono">NAME</label>
-                                <input id="contact-name" name="name" type="text" required placeholder="Your name" />
+                <div class="contact-console">
+                    <div class="contact-channels">
+                        <div class="spec-label mono">DIRECT CHANNELS</div>
+                        <p class="text-muted">
+                            Available for AI/ML engineering internships, research collaborations, and backend/ML
+                            system builds.
+                        </p>
+                        <div class="channel-list mono">
+                            <a href="mailto:akshatsahay19@gmail.com" class="channel-item">
+                                <span>EMAIL</span>
+                                <span>akshatsahay19@gmail.com ↗</span>
+                            </a>
+                            <a href="https://github.com/{{ github_username }}" target="_blank" rel="noreferrer" class="channel-item">
+                                <span>GITHUB</span>
+                                <span>@{{ github_username }} ↗</span>
+                            </a>
+                            <a href="https://www.linkedin.com/in/akshatsahay72/" target="_blank" rel="noreferrer" class="channel-item">
+                                <span>LINKEDIN</span>
+                                <span>/in/akshatsahay72 ↗</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="surface-box contact-box">
+                        <form id="contact-form" class="contact-form">
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label for="contact-name" class="mono">NAME</label>
+                                    <input id="contact-name" name="name" type="text" required placeholder="Your name" />
+                                </div>
+                                <div class="form-field">
+                                    <label for="contact-email" class="mono">EMAIL</label>
+                                    <input id="contact-email" name="email" type="email" required placeholder="you@example.com" />
+                                </div>
                             </div>
                             <div class="form-field">
-                                <label for="contact-email" class="mono">EMAIL</label>
-                                <input id="contact-email" name="email" type="email" required placeholder="you@example.com" />
+                                <label for="contact-message" class="mono">MESSAGE</label>
+                                <textarea
+                                    id="contact-message"
+                                    name="message"
+                                    rows="4"
+                                    required
+                                    placeholder="Write your message..."
+                                ></textarea>
                             </div>
-                        </div>
-                        <div class="form-field">
-                            <label for="contact-message" class="mono">MESSAGE</label>
-                            <textarea
-                                id="contact-message"
-                                name="message"
-                                rows="4"
-                                required
-                                placeholder="Write your message..."
-                            ></textarea>
-                        </div>
-                        <div class="form-actions">
-                            <button type="submit" class="btn btn-primary" id="submitBtn">Send Message</button>
-                            <span id="contact-status" class="contact-status mono" aria-live="polite"></span>
-                        </div>
-                    </form>
+                            <div class="form-actions">
+                                <button type="submit" class="btn btn-primary" id="submitBtn">Send Dispatch</button>
+                                <span id="contact-status" class="contact-status mono" aria-live="polite"></span>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </section>
         </main>
