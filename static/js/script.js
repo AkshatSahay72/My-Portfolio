@@ -1,422 +1,1058 @@
-function typeBootLines() {
-  const bootScreen = document.getElementById("boot-screen");
-  const main = document.getElementById("notebook-main");
-  const lines = Array.from(document.querySelectorAll(".boot-line"));
-  const kernelIndicator = document.querySelector(".kernel-status-indicator");
-  const kernelText = document.querySelector(".kernel-status-text");
+(() => {
+  "use strict";
 
-  if (!bootScreen || !main || !lines.length) return;
+  const state = {
+    projects: [],
+    language: "all",
+    topic: "all",
+    sort: "updated",
+    query: "",
+    activeRepo: null,
+    activeContext: null,
+    cmdIndex: 0,
+    cmdItems: [],
+  };
 
-  let idx = 0;
+  /* =====================
+     1. Navigation & Mobile Drawer
+     ===================== */
+  function scrollToSection(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const offset = window.innerWidth <= 1024 ? 68 : 24;
+    const top = el.getBoundingClientRect().top + window.scrollY - offset;
+    window.scrollTo({ top, behavior: "smooth" });
+  }
 
-  function typeNext() {
-    if (idx >= lines.length) {
-      // Finish loading
-      setTimeout(() => {
-        bootScreen.classList.add("hidden");
-        main.classList.remove("hidden");
-        revealCells();
-        // Mark kernel idle
-        if (kernelIndicator) {
-          kernelIndicator.classList.remove("kernel-busy");
-          kernelIndicator.classList.add("kernel-idle");
-        }
-        if (kernelText) {
-          kernelText.textContent = "Python 3 | Idle";
-        }
-        // Trigger data loads
-        loadProjects();
-        loadGitStats();
-      }, 400);
-      return;
+  function setupNavigation() {
+    const sidebar = document.getElementById("workspace-sidebar");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    const toggleBtn = document.getElementById("sidebar-toggle-btn");
+    const closeBtn = document.getElementById("sidebar-close-btn");
+
+    function closeDrawer() {
+      if (!sidebar) return;
+      sidebar.classList.remove("open");
+      if (backdrop) backdrop.classList.add("hidden");
+      if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
     }
 
-    const el = lines[idx];
-    const text = el.getAttribute("data-text") || "";
-    let charIdx = 0;
+    function openDrawer() {
+      if (!sidebar) return;
+      sidebar.classList.add("open");
+      if (backdrop) backdrop.classList.remove("hidden");
+      if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "true");
+    }
 
-    el.classList.add("active");
+    if (toggleBtn) toggleBtn.addEventListener("click", openDrawer);
+    if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
+    if (backdrop) backdrop.addEventListener("click", closeDrawer);
 
-    function tick() {
-      el.textContent = text.slice(0, charIdx);
-      charIdx += 1;
+    document.querySelectorAll(".nav-item[data-target]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-target");
+        if (target) scrollToSection(target);
+        closeDrawer();
+      });
+    });
 
-      if (charIdx <= text.length) {
-        setTimeout(tick, 18 + Math.random() * 30);
-      } else {
-        el.classList.remove("active");
-        idx += 1;
-        setTimeout(typeNext, 250);
+    document.querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-jump");
+        if (target) scrollToSection(target);
+      });
+    });
+
+    // Scroll spy for sidebar active state
+    const sections = document.querySelectorAll(".workspace-section[id]");
+    const navItems = document.querySelectorAll(".nav-item[data-target]");
+    if ("IntersectionObserver" in window && sections.length) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const id = entry.target.id;
+            navItems.forEach((item) => {
+              item.classList.toggle("active", item.getAttribute("data-target") === id);
+            });
+          });
+        },
+        { rootMargin: "-25% 0px -60% 0px" }
+      );
+      sections.forEach((sec) => observer.observe(sec));
+    }
+  }
+
+  /* =====================
+     2. Project Explorer
+     ===================== */
+  function populateFilters(repos) {
+    const langContainer = document.getElementById("language-pills");
+    const topicSelect = document.getElementById("project-topic-select");
+    if (!langContainer || !topicSelect) return;
+
+    const languages = new Set();
+    const topics = new Set();
+    repos.forEach((r) => {
+      if (r.language) languages.add(r.language);
+      if (Array.isArray(r.topics)) {
+        r.topics.forEach((t) => topics.add(t));
       }
-    }
+    });
 
-    tick();
+    langContainer.innerHTML = "";
+    const allPill = document.createElement("button");
+    allPill.type = "button";
+    allPill.className = `filter-pill mono ${state.language === "all" ? "active" : ""}`;
+    allPill.textContent = `All (${repos.length})`;
+    allPill.addEventListener("click", () => {
+      state.language = "all";
+      populateFilters(state.projects);
+      renderProjectExplorer();
+    });
+    langContainer.appendChild(allPill);
+
+    Array.from(languages)
+      .sort()
+      .forEach((lang) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `filter-pill mono ${state.language === lang ? "active" : ""}`;
+        btn.textContent = lang;
+        btn.addEventListener("click", () => {
+          state.language = lang;
+          populateFilters(state.projects);
+          renderProjectExplorer();
+        });
+        langContainer.appendChild(btn);
+      });
+
+    const currentTopic = state.topic;
+    topicSelect.innerHTML = '<option value="all">All Topics</option>';
+    Array.from(topics)
+      .sort()
+      .forEach((topic) => {
+        const opt = document.createElement("option");
+        opt.value = topic;
+        opt.textContent = topic;
+        topicSelect.appendChild(opt);
+      });
+    topicSelect.value = topics.has(currentTopic) ? currentTopic : "all";
   }
 
-  // Mark kernel busy during boot
-  if (kernelIndicator) {
-    kernelIndicator.classList.remove("kernel-idle");
-    kernelIndicator.classList.add("kernel-busy");
-  }
-  if (kernelText) {
-    kernelText.textContent = "Python 3 | Busy";
-  }
+  function renderProjectExplorer() {
+    const grid = document.getElementById("projects-explorer-grid");
+    if (!grid) return;
 
-  typeNext();
-}
+    const query = state.query.trim().toLowerCase();
+    let filtered = state.projects.filter((repo) => {
+      if (state.language !== "all" && repo.language !== state.language) return false;
+      if (state.topic !== "all" && !(repo.topics || []).includes(state.topic)) return false;
+      if (query) {
+        const haystack = [
+          repo.name || "",
+          repo.description || "",
+          repo.language || "",
+          ...(repo.topics || []),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
 
-function revealCells() {
-  const sections = Array.from(document.querySelectorAll(".cell-section"));
-  sections.forEach((section, i) => {
-    setTimeout(() => {
-      section.classList.add("visible");
-    }, 120 * i);
-  });
-}
+    filtered.sort((a, b) => {
+      if (state.sort === "stars") {
+        const diff = (b.stargazers_count || 0) - (a.stargazers_count || 0);
+        if (diff !== 0) return diff;
+      }
+      return (b.pushed_at || b.updated_at || "").localeCompare(a.pushed_at || a.updated_at || "");
+    });
 
-async function loadProjects() {
-  const container = document.getElementById("projects-output");
-  if (!container) return;
+    grid.innerHTML = "";
 
-  try {
-    const res = await fetch("/api/projects");
-    if (!res.ok) throw new Error("Failed to fetch projects");
-    const repos = await res.json();
-
-    if (!Array.isArray(repos) || !repos.length) {
-      container.innerHTML = '<span class="loading-inline"># no repositories found</span>';
+    if (!filtered.length) {
+      grid.innerHTML =
+        '<div class="surface-box mono text-muted">No repositories match the current filters.</div>';
       return;
     }
 
-    const grid = document.createElement("div");
-    grid.className = "projects-grid";
+    filtered.forEach((repo) => {
+      const card = document.createElement("article");
+      card.className = "explorer-card";
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-label", `Open workspace for ${repo.name}`);
 
-    repos.forEach((repo) => {
-      const card = document.createElement("div");
-      card.className = "project-card";
+      const top = document.createElement("div");
+      top.className = "explorer-card-top";
 
-      const title = document.createElement("div");
-      title.className = "project-title";
+      const title = document.createElement("h3");
+      title.className = "explorer-card-title";
       title.textContent = repo.name || "unnamed-repo";
 
-      const description = document.createElement("div");
-      description.className = "project-description";
-      description.textContent = repo.description || "# no description provided";
+      const stars = document.createElement("span");
+      stars.className = "explorer-card-stars mono";
+      stars.textContent = `★ ${repo.stargazers_count || 0}`;
+
+      top.appendChild(title);
+      top.appendChild(stars);
+
+      const desc = document.createElement("p");
+      desc.className = "explorer-card-desc";
+      desc.textContent = repo.description || "No repository description provided on GitHub.";
 
       const meta = document.createElement("div");
-      meta.className = "project-meta";
+      meta.className = "explorer-card-meta mono";
+      const updatedStr = repo.pushed_at ? new Date(repo.pushed_at).toLocaleDateString() : "N/A";
+      meta.innerHTML = `
+        <span>${repo.language || "Mixed"}</span>
+        <span>·</span>
+        <span>Updated ${updatedStr}</span>
+        ${repo.archived ? "<span>· archived</span>" : ""}
+      `;
 
-      if (repo.language) {
-        const lang = document.createElement("span");
-        lang.textContent = `language: ${repo.language}`;
-        meta.appendChild(lang);
+      const actions = document.createElement("div");
+      actions.className = "explorer-card-actions";
+
+      const hint = document.createElement("span");
+      hint.className = "explore-hint mono";
+      hint.textContent = "Open Workspace →";
+      actions.appendChild(hint);
+
+      const extLinks = document.createElement("div");
+      extLinks.style.display = "flex";
+      extLinks.style.gap = "8px";
+
+      if (repo.homepage && repo.homepage.trim()) {
+        const liveUrl = repo.homepage.startsWith("http")
+          ? repo.homepage.trim()
+          : `https://${repo.homepage.trim()}`;
+        const demoLink = document.createElement("a");
+        demoLink.href = liveUrl;
+        demoLink.target = "_blank";
+        demoLink.rel = "noreferrer";
+        demoLink.className = "btn btn-ghost btn-sm mono";
+        demoLink.textContent = "Demo ↗";
+        demoLink.addEventListener("click", (e) => e.stopPropagation());
+        extLinks.appendChild(demoLink);
       }
 
-      if (repo.pushed_at) {
-        const last = document.createElement("span");
-        const date = new Date(repo.pushed_at);
-        last.textContent = `last push: ${date.toLocaleDateString()}`;
-        meta.appendChild(last);
-      }
-
-      const links = document.createElement("div");
-      links.className = "project-links";
-
-      const ghUrl = repo.html_url || repo.github_url;
-      if (ghUrl) {
+      if (repo.html_url) {
         const ghLink = document.createElement("a");
-        ghLink.href = ghUrl;
+        ghLink.href = repo.html_url;
         ghLink.target = "_blank";
         ghLink.rel = "noreferrer";
-        ghLink.textContent = "GitHub";
-        ghLink.className = "btn";
-        ghLink.style.padding = "6px 14px";
-        ghLink.style.fontSize = "0.85rem";
-        links.appendChild(ghLink);
+        ghLink.className = "btn btn-ghost btn-sm mono";
+        ghLink.textContent = "GitHub ↗";
+        ghLink.addEventListener("click", (e) => e.stopPropagation());
+        extLinks.appendChild(ghLink);
       }
 
-      const liveUrl = repo.live_url || repo.homepage;
-      if (liveUrl) {
-        const liveLink = document.createElement("a");
-        liveLink.href = liveUrl;
-        liveLink.target = "_blank";
-        liveLink.rel = "noreferrer";
-        liveLink.innerHTML = "Live Demo ↗";
-        liveLink.className = "btn";
-        liveLink.style.padding = "6px 14px";
-        liveLink.style.fontSize = "0.85rem";
-        links.appendChild(liveLink);
-      }
+      actions.appendChild(extLinks);
 
-      if (typeof repo.stargazers_count === "number" && repo.stargazers_count > 0) {
-        const stars = document.createElement("div");
-        stars.className = "project-stars";
-        stars.textContent = `★ ${repo.stargazers_count}`;
-        card.appendChild(stars);
-      }
-
-      card.appendChild(title);
+      card.appendChild(top);
+      card.appendChild(desc);
       card.appendChild(meta);
-      card.appendChild(description);
-      if (links.children.length) {
-        card.appendChild(links);
-      }
+      card.appendChild(actions);
+
+      card.addEventListener("click", () => openProjectWorkspace(repo.name));
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openProjectWorkspace(repo.name);
+        }
+      });
 
       grid.appendChild(card);
     });
-
-    container.innerHTML = "";
-    container.appendChild(grid);
-  } catch (err) {
-    console.error(err);
-    container.innerHTML = '<span class="loading-inline"># error fetching repositories</span>';
   }
-}
 
-async function loadGitStats() {
-  const container = document.getElementById("git-output");
-  if (!container) return;
+  async function loadProjects(forceRefresh = false) {
+    const grid = document.getElementById("projects-explorer-grid");
+    const countEl = document.getElementById("overview-repo-count");
+    try {
+      const url = forceRefresh ? "/api/projects?refresh=true" : "/api/projects";
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to fetch projects");
+      const repos = await res.json();
+      state.projects = Array.isArray(repos) ? repos : [];
 
-  try {
-    const res = await fetch("/api/git_stats");
-    if (!res.ok) throw new Error("Failed to fetch git stats");
-    const stats = await res.json();
+      if (countEl) {
+        countEl.textContent = `${state.projects.length} Public Repositories`;
+      }
 
-    const wrap = document.createElement("div");
-    wrap.className = "git-stats";
+      populateFilters(state.projects);
+      renderProjectExplorer();
+    } catch (err) {
+      console.error(err);
+      if (countEl) countEl.textContent = "GitHub Unavailable";
+      if (grid) {
+        grid.innerHTML =
+          '<div class="surface-box mono text-muted">Unable to load repositories from GitHub right now.</div>';
+      }
+    }
+  }
 
-    const created =
-      stats.created_at != null ? new Date(stats.created_at).toLocaleDateString() : "N/A";
+  function setupExplorerControls() {
+    const searchInput = document.getElementById("project-search-input");
+    const topicSelect = document.getElementById("project-topic-select");
+    const sortSelect = document.getElementById("project-sort-select");
+    const refreshBtn = document.getElementById("refresh-projects-btn");
 
-    const items = [
-      { label: "Total Repositories", value: stats.public_repos ?? stats.repositories ?? "0" },
-      { label: "Followers", value: stats.followers ?? "0" },
-      { label: "Following", value: stats.following ?? "0" },
-      { label: "Stars", value: stats.stars ?? "0" },
-      { label: "Most Used Language", value: stats.top_language || "N/A" },
+    if (searchInput) {
+      searchInput.addEventListener("input", (e) => {
+        state.query = e.target.value || "";
+        renderProjectExplorer();
+      });
+    }
+    if (topicSelect) {
+      topicSelect.addEventListener("change", (e) => {
+        state.topic = e.target.value || "all";
+        renderProjectExplorer();
+      });
+    }
+    if (sortSelect) {
+      sortSelect.addEventListener("change", (e) => {
+        state.sort = e.target.value || "updated";
+        renderProjectExplorer();
+      });
+    }
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", async () => {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = "Syncing...";
+        await loadProjects(true);
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "↻ Sync GitHub";
+      });
+    }
+  }
+
+  /* =====================
+     3. Secondary Project Workspace
+     ===================== */
+  function setWorkspaceTab(tabName) {
+    document.querySelectorAll(".pw-tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-pw-tab") === tabName);
+    });
+    document.querySelectorAll(".pw-tab-panel").forEach((panel) => {
+      panel.classList.toggle("active", panel.getAttribute("data-pw-panel") === tabName);
+    });
+  }
+
+  function renderArchitectureExplorer(archNodes, workflowSteps) {
+    const nodesEl = document.getElementById("pw-arch-nodes");
+    const detailEl = document.getElementById("pw-arch-detail");
+    if (!nodesEl || !detailEl) return;
+
+    nodesEl.innerHTML = "";
+    if (!Array.isArray(archNodes) || !archNodes.length) {
+      const fallbackMsg =
+        Array.isArray(workflowSteps) && workflowSteps.length
+          ? "No separate module-level architecture diagram was documented in the README; refer to the documented workflow stages above."
+          : "Insufficient architecture details documented in this repository.";
+      detailEl.innerHTML = `<p class="mono text-muted">${fallbackMsg}</p>`;
+      return;
+    }
+
+    function selectNode(node, activeBtn) {
+      nodesEl.querySelectorAll(".arch-node-btn").forEach((b) => b.classList.remove("active"));
+      activeBtn.classList.add("active");
+
+      const connections =
+        Array.isArray(node.connects_to) && node.connects_to.length
+          ? `<div style="margin-top:10px;"><span class="mono text-muted">CONNECTS TO:</span> ${node.connects_to
+              .map((c) => `<span class="badge mono">${escapeHtml(c)}</span>`)
+              .join(" ")}</div>`
+          : "";
+
+      const files =
+        Array.isArray(node.files) && node.files.length
+          ? `<div style="margin-top:10px;"><span class="mono text-muted">RELEVANT FILES:</span> ${node.files
+              .map((f) => `<span class="badge mono">${escapeHtml(f)}</span>`)
+              .join(" ")}</div>`
+          : "";
+
+      detailEl.innerHTML = `
+        <h4 style="margin:0 0 6px;">${escapeHtml(node.name)}</h4>
+        <p style="margin:0;color:var(--muted);font-size:0.9rem;">${escapeHtml(
+          node.responsibility || "No additional description documented."
+        )}</p>
+        ${connections}
+        ${files}
+      `;
+    }
+
+    archNodes.forEach((node, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "arch-node-btn";
+      btn.textContent = node.name;
+      btn.addEventListener("click", () => selectNode(node, btn));
+      nodesEl.appendChild(btn);
+      if (idx === 0) selectNode(node, btn);
+    });
+  }
+
+  function renderSimulation(sim) {
+    const box = document.getElementById("pw-simulation-box");
+    const titleEl = document.getElementById("pw-sim-title");
+    const descEl = document.getElementById("pw-sim-desc");
+    const stepsEl = document.getElementById("pw-sim-steps");
+    const outputEl = document.getElementById("pw-sim-output");
+    if (!box || !stepsEl || !outputEl) return;
+
+    if (!sim || !Array.isArray(sim.steps) || !sim.steps.length) {
+      box.classList.add("hidden");
+      return;
+    }
+
+    box.classList.remove("hidden");
+    titleEl.textContent = sim.title || "SIMULATED PIPELINE WALKTHROUGH";
+    descEl.textContent =
+      sim.description || "Simulated walkthrough derived from documented repository stages.";
+    stepsEl.innerHTML = "";
+
+    function showStep(step, btn) {
+      stepsEl.querySelectorAll(".sim-step-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      outputEl.innerHTML = `
+        <div class="mono text-accent" style="margin-bottom:6px;">STAGE: ${escapeHtml(step.label)}</div>
+        <p style="margin:0 0 8px;">${escapeHtml(step.explanation || "")}</p>
+        ${
+          step.input_example
+            ? `<div class="mono" style="font-size:0.78rem;color:var(--muted);">Input: ${escapeHtml(
+                step.input_example
+              )}</div>`
+            : ""
+        }
+        ${
+          step.output_example
+            ? `<div class="mono" style="font-size:0.78rem;color:var(--success);margin-top:4px;">Output: ${escapeHtml(
+                step.output_example
+              )}</div>`
+            : ""
+        }
+      `;
+    }
+
+    sim.steps.forEach((step, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sim-step-btn mono";
+      btn.textContent = `${idx + 1}. ${step.label}`;
+      btn.addEventListener("click", () => showStep(step, btn));
+      stepsEl.appendChild(btn);
+      if (idx === 0) showStep(step, btn);
+    });
+  }
+
+  function renderWorkspaceData(data) {
+    const repo = data.repository || {};
+    const analysis = data.analysis || {};
+    const readme = data.readme || {};
+    const files = Array.isArray(data.files) ? data.files : [];
+
+    document.getElementById("pw-title").textContent = analysis.project_name || repo.name || "Project";
+    const statusBadge = document.getElementById("pw-status-badge");
+    if (statusBadge) {
+      const cacheLabel = data.cached ? "cached" : "live";
+      statusBadge.textContent = `${repo.visibility || "public"} · ${repo.default_branch || "main"} · ${cacheLabel}`;
+    }
+
+    const ghLink = document.getElementById("pw-github-link");
+    if (ghLink) ghLink.href = repo.html_url || "#";
+
+    const warningEl = document.getElementById("pw-ai-warning");
+    const warningText = document.getElementById("pw-ai-warning-text");
+    if (data.ai_status !== "ready") {
+      warningEl.classList.remove("hidden");
+      warningText.textContent = data.ai_error || "AI summary could not be generated.";
+    } else {
+      warningEl.classList.add("hidden");
+    }
+
+    // Overview Tab
+    const metaStrip = document.getElementById("pw-meta-strip");
+    const updatedDate = repo.pushed_at ? new Date(repo.pushed_at).toLocaleDateString() : "N/A";
+    metaStrip.innerHTML = `
+      <span>Language: <strong style="color:var(--text)">${escapeHtml(repo.language || "N/A")}</strong></span>
+      <span>Stars: <strong style="color:var(--text)">${repo.stargazers_count || 0}</strong></span>
+      <span>Forks: <strong style="color:var(--text)">${repo.forks_count || 0}</strong></span>
+      <span>Updated: <strong style="color:var(--text)">${updatedDate}</strong></span>
+      <span>README: <strong style="color:var(--text)">${readme.found ? escapeHtml(readme.filename || "Available") : "Missing"}</strong></span>
+    `;
+
+    document.getElementById("pw-overview-text").textContent =
+      analysis.overview || repo.description || "No overview available.";
+    document.getElementById("pw-problem-text").textContent =
+      analysis.problem || "Not explicitly documented in the repository.";
+    document.getElementById("pw-solution-text").textContent =
+      analysis.solution || "Not explicitly documented in the repository.";
+
+    const techContainer = document.getElementById("pw-tech-tags");
+    const techs =
+      Array.isArray(analysis.technologies) && analysis.technologies.length
+        ? analysis.technologies
+        : repo.language
+        ? [repo.language]
+        : [];
+    techContainer.innerHTML = techs.length
+      ? techs.map((t) => `<span class="badge badge-accent mono">${escapeHtml(t)}</span>`).join("")
+      : '<span class="mono text-muted">No technologies extracted.</span>';
+
+    // Architecture & Workflow Tab
+    const workflowSeq = document.getElementById("pw-workflow-seq");
+    const workflow = Array.isArray(analysis.workflow) ? analysis.workflow : [];
+    workflowSeq.innerHTML = workflow.length
+      ? workflow
+          .map(
+            (w, idx) => `
+          <div class="workflow-step">
+            <div class="workflow-step-num mono">STAGE ${String(idx + 1).padStart(2, "0")}</div>
+            <div class="workflow-step-title">${escapeHtml(w.stage)}</div>
+            <div class="workflow-step-desc">${escapeHtml(w.description || "")}</div>
+          </div>`
+          )
+          .join("")
+      : '<span class="mono text-muted">No workflow stages documented in the repository.</span>';
+
+    renderArchitectureExplorer(analysis.architecture, workflow);
+
+    // Technical Details Tab
+    const compList = document.getElementById("pw-components-list");
+    const comps = Array.isArray(analysis.key_components) ? analysis.key_components : [];
+    compList.innerHTML = comps.length
+      ? comps
+          .map(
+            (c) => `
+          <div class="component-item">
+            <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(c.name)}</div>
+            <div style="font-size:0.84rem;color:var(--muted);">${escapeHtml(c.purpose || "")}</div>
+          </div>`
+          )
+          .join("")
+      : '<span class="mono text-muted">No key components documented.</span>';
+
+    renderBulletList("pw-decisions-list", analysis.technical_decisions, "No technical decisions documented.");
+    const combinedChallenges = [
+      ...(Array.isArray(analysis.challenges) ? analysis.challenges : []),
+      ...(Array.isArray(analysis.limitations) ? analysis.limitations : []),
+    ];
+    renderBulletList(
+      "pw-challenges-list",
+      combinedChallenges,
+      "No challenges or limitations documented."
+    );
+    renderBulletList(
+      "pw-future-list",
+      analysis.future_improvements,
+      "No future improvements documented."
+    );
+
+    // Repository & Simulation Tab
+    renderSimulation(analysis.demo_simulation);
+
+    const filesList = document.getElementById("pw-files-list");
+    const displayFiles =
+      Array.isArray(analysis.source_files) && analysis.source_files.length
+        ? analysis.source_files
+        : files;
+    filesList.innerHTML = displayFiles.length
+      ? displayFiles.map((f) => `<li>${escapeHtml(f)}</li>`).join("")
+      : "<li>File tree unavailable.</li>";
+
+    const readmeLink = document.getElementById("pw-readme-link");
+    const readmeExcerpt = document.getElementById("pw-readme-excerpt");
+    if (readme.found && readme.html_url) {
+      readmeLink.href = readme.html_url;
+      readmeLink.classList.remove("hidden");
+    } else {
+      readmeLink.classList.add("hidden");
+    }
+    readmeExcerpt.textContent = readme.found
+      ? readme.excerpt
+      : readme.reason || "No README found in this repository.";
+
+    // Save AI context for Ask Akshat AI
+    state.activeContext = {
+      project_name: analysis.project_name || repo.name,
+      overview: analysis.overview || repo.description,
+      problem: analysis.problem || null,
+      solution: analysis.solution || null,
+      technologies: techs,
+      workflow: workflow,
+      architecture: analysis.architecture || [],
+    };
+    updateAIContextBadge();
+  }
+
+  function renderBulletList(elementId, items, emptyMessage) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    if (Array.isArray(items) && items.length) {
+      el.innerHTML = items.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+    } else {
+      el.innerHTML = `<li class="mono text-muted">${escapeHtml(emptyMessage)}</li>`;
+    }
+  }
+
+  async function openProjectWorkspace(repoName, forceRefresh = false) {
+    if (!repoName) return;
+    state.activeRepo = repoName;
+
+    const overlay = document.getElementById("project-workspace-overlay");
+    const loadingEl = document.getElementById("pw-loading");
+    const errorEl = document.getElementById("pw-error");
+    const contentEl = document.getElementById("pw-content");
+
+    overlay.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    loadingEl.classList.remove("hidden");
+    errorEl.classList.add("hidden");
+    contentEl.classList.add("hidden");
+    document.getElementById("pw-title").textContent = repoName;
+    setWorkspaceTab("overview");
+
+    if (window.location.hash !== `#project=${encodeURIComponent(repoName)}`) {
+      history.replaceState(null, "", `#project=${encodeURIComponent(repoName)}`);
+    }
+
+    try {
+      const url = forceRefresh
+        ? `/api/projects/${encodeURIComponent(repoName)}/workspace?refresh=true`
+        : `/api/projects/${encodeURIComponent(repoName)}/workspace`;
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Failed to load repository workspace.");
+      }
+
+      renderWorkspaceData(data);
+      loadingEl.classList.add("hidden");
+      contentEl.classList.remove("hidden");
+    } catch (err) {
+      console.error(err);
+      loadingEl.classList.add("hidden");
+      errorEl.classList.remove("hidden");
+      document.getElementById("pw-error-message").textContent =
+        err.message || "Unexpected error loading workspace.";
+    }
+  }
+
+  function closeProjectWorkspace() {
+    const overlay = document.getElementById("project-workspace-overlay");
+    if (!overlay || overlay.classList.contains("hidden")) return;
+    overlay.classList.add("hidden");
+    document.body.style.overflow = "";
+    state.activeRepo = null;
+    state.activeContext = null;
+    updateAIContextBadge();
+    if (window.location.hash.startsWith("#project=")) {
+      history.replaceState(null, "", window.location.pathname);
+    }
+  }
+
+  function setupProjectWorkspace() {
+    const overlay = document.getElementById("project-workspace-overlay");
+    const closeBtn = document.getElementById("pw-close-btn");
+    const refreshBtn = document.getElementById("pw-refresh-btn");
+    const askAiBtn = document.getElementById("pw-ask-ai-btn");
+
+    if (closeBtn) closeBtn.addEventListener("click", closeProjectWorkspace);
+    if (overlay) {
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeProjectWorkspace();
+      });
+    }
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => {
+        if (state.activeRepo) openProjectWorkspace(state.activeRepo, true);
+      });
+    }
+    if (askAiBtn) {
+      askAiBtn.addEventListener("click", () => {
+        const panel = document.getElementById("ai-chat-panel");
+        const input = document.getElementById("ai-chat-input");
+        if (panel) panel.classList.remove("hidden");
+        if (input) input.focus();
+      });
+    }
+
+    document.querySelectorAll(".pw-tab[data-pw-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        setWorkspaceTab(tab.getAttribute("data-pw-tab"));
+      });
+    });
+
+    // Support shareable #project=<repo> URLs
+    const hash = window.location.hash || "";
+    if (hash.startsWith("#project=")) {
+      const repoName = decodeURIComponent(hash.replace("#project=", ""));
+      if (repoName) openProjectWorkspace(repoName);
+    }
+  }
+
+  /* =====================
+     4. GitHub Stats
+     ===================== */
+  async function loadGitStats() {
+    const grid = document.getElementById("git-stats-grid");
+    if (!grid) return;
+
+    try {
+      const res = await fetch("/api/git_stats");
+      if (!res.ok) throw new Error("Failed to fetch stats");
+      const stats = await res.json();
+
+      const items = [
+        { label: "PUBLIC REPOS", value: stats.public_repos ?? stats.repositories ?? "0" },
+        { label: "TOTAL STARS", value: stats.stars ?? "0" },
+        { label: "TOP LANGUAGE", value: stats.top_language || "N/A" },
+        { label: "FOLLOWERS", value: stats.followers ?? "0" },
+        {
+          label: "LAST PUSH",
+          value: stats.last_commit ? new Date(stats.last_commit).toLocaleDateString() : "N/A",
+        },
+        {
+          label: "JOINED GITHUB",
+          value: stats.created_at ? new Date(stats.created_at).getFullYear() : "N/A",
+        },
+      ];
+
+      grid.innerHTML = items
+        .map(
+          (item) => `
+          <div class="surface-box stat-card">
+            <div class="stat-label mono">${item.label}</div>
+            <div class="stat-value mono">${escapeHtml(String(item.value))}</div>
+          </div>`
+        )
+        .join("");
+    } catch (err) {
+      console.error(err);
+      grid.innerHTML =
+        '<div class="surface-box stat-card mono text-muted">GitHub stats unavailable.</div>';
+    }
+  }
+
+  /* =====================
+     5. Command Palette (Ctrl + K)
+     ===================== */
+  function buildCommandItems(filterText) {
+    const q = (filterText || "").trim().toLowerCase();
+    const baseItems = [
+      { label: "Go to Overview", type: "Section", action: () => scrollToSection("overview") },
+      { label: "Go to About & Skills", type: "Section", action: () => scrollToSection("about") },
+      { label: "Go to Projects Explorer", type: "Section", action: () => scrollToSection("projects") },
+      { label: "Go to Certificates", type: "Section", action: () => scrollToSection("certificates") },
+      { label: "Go to GitHub & LeetCode", type: "Section", action: () => scrollToSection("github-activity") },
+      { label: "Go to Education", type: "Section", action: () => scrollToSection("education") },
+      { label: "Go to Engineering Log", type: "Section", action: () => scrollToSection("engineering-log") },
+      { label: "Go to Contact", type: "Section", action: () => scrollToSection("contact") },
       {
-        label: "Last Commit",
-        value: stats.last_commit ? new Date(stats.last_commit).toLocaleDateString() : "N/A",
+        label: "Open GitHub Profile",
+        type: "External",
+        action: () => window.open(`https://github.com/${window.WORKSPACE_CONFIG.githubUsername}`, "_blank"),
       },
       {
-        label: "Account Created",
-        value: created,
+        label: "Open LinkedIn Profile",
+        type: "External",
+        action: () => window.open("https://www.linkedin.com/in/akshatsahay72/", "_blank"),
       },
     ];
 
-    items.forEach((item) => {
-      const div = document.createElement("div");
-      div.className = "git-stat-item";
+    const projectItems = state.projects.map((repo) => ({
+      label: `Open Project: ${repo.name}`,
+      type: repo.language || "Project",
+      action: () => openProjectWorkspace(repo.name),
+    }));
 
-      const lab = document.createElement("div");
-      lab.className = "git-stat-label";
-      lab.textContent = item.label;
-
-      const val = document.createElement("div");
-      val.className = "git-stat-value";
-      val.textContent = item.value;
-
-      div.appendChild(lab);
-      div.appendChild(val);
-      wrap.appendChild(div);
-    });
-
-    container.innerHTML = "";
-    container.appendChild(wrap);
-  } catch (err) {
-    console.error(err);
-    container.innerHTML = '<span class="loading-inline"># error fetching git stats</span>';
+    const combined = [...projectItems, ...baseItems];
+    if (!q) return combined.slice(0, 12);
+    return combined.filter((item) => item.label.toLowerCase().includes(q)).slice(0, 12);
   }
-}
 
-function setupContactForm() {
-  const form = document.getElementById("contact-form");
-  const statusEl = document.getElementById("contact-status");
-  if (!form || !statusEl) return;
+  function renderCommandResults() {
+    const container = document.getElementById("cmd-palette-results");
+    if (!container) return;
+    container.innerHTML = "";
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const formData = new FormData(form);
-    const payload = {
-      name: formData.get("name") || "",
-      email: formData.get("email") || "",
-      message: formData.get("message") || "",
-    };
-
-    statusEl.textContent = "sending...";
-
-    try {
-      const res = await fetch("/contact", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.ok) {
-        statusEl.textContent = data.error || "failed to send message";
-        statusEl.classList.remove("success");
-        statusEl.classList.add("error");
-      } else {
-        statusEl.innerHTML = "Message sent successfully 🚀<br>I will get back to you soon.";
-        statusEl.classList.remove("error");
-        statusEl.classList.add("success");
-        form.reset();
-      }
-    } catch (err) {
-      console.error(err);
-      statusEl.textContent = "error sending message";
-      statusEl.classList.remove("success");
-      statusEl.classList.add("error");
+    if (!state.cmdItems.length) {
+      container.innerHTML = '<div class="cmd-item mono text-muted">No matching commands.</div>';
+      return;
     }
-  });
-}
 
-function setupNav() {
-  const buttons = document.querySelectorAll(".toolbar-item[data-target]");
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const targetId = btn.getAttribute("data-target");
-      if (!targetId) return;
-      scrollToSection(targetId);
+    state.cmdItems.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `cmd-item ${idx === state.cmdIndex ? "selected" : ""}`;
+      btn.innerHTML = `
+        <span>${escapeHtml(item.label)}</span>
+        <span class="cmd-item-type mono">${escapeHtml(item.type)}</span>
+      `;
+      btn.addEventListener("click", () => {
+        closeCommandPalette();
+        item.action();
+      });
+      container.appendChild(btn);
     });
-  });
-}
+  }
 
-function scrollToSection(id) {
-  const section = document.getElementById(id);
-  if (!section) return;
-  window.scrollTo({
-    top: section.getBoundingClientRect().top + window.scrollY - 64,
-    behavior: "smooth",
-  });
-}
+  function openCommandPalette() {
+    const overlay = document.getElementById("command-palette-overlay");
+    const input = document.getElementById("cmd-palette-input");
+    if (!overlay || !input) return;
+    overlay.classList.remove("hidden");
+    input.value = "";
+    state.cmdIndex = 0;
+    state.cmdItems = buildCommandItems("");
+    renderCommandResults();
+    input.focus();
+  }
 
-function setupCommandInput() {
-  const input = document.getElementById("command-input");
-  if (!input) return;
+  function closeCommandPalette() {
+    const overlay = document.getElementById("command-palette-overlay");
+    if (overlay) overlay.classList.add("hidden");
+  }
 
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      const raw = input.value.trim().toLowerCase();
-      if (!raw) return;
+  function setupCommandPalette() {
+    const overlay = document.getElementById("command-palette-overlay");
+    const input = document.getElementById("cmd-palette-input");
+    const triggers = ["sidebar-cmd-btn", "mobile-cmd-btn", "overview-cmd-btn"];
 
-      const map = {
-        home: "home",
-        projects: "projects",
-        project: "projects",
-        certificates: "certificates",
-        certs: "certificates",
-        git: "git",
-        github: "github-activity",
-        activity: "github-activity",
-        contact: "contact",
-        about: "home",
+    triggers.forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", openCommandPalette);
+    });
+
+    if (overlay) {
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeCommandPalette();
+      });
+    }
+
+    if (input) {
+      input.addEventListener("input", () => {
+        state.cmdIndex = 0;
+        state.cmdItems = buildCommandItems(input.value);
+        renderCommandResults();
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (state.cmdItems.length) {
+            state.cmdIndex = (state.cmdIndex + 1) % state.cmdItems.length;
+            renderCommandResults();
+          }
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (state.cmdItems.length) {
+            state.cmdIndex = (state.cmdIndex - 1 + state.cmdItems.length) % state.cmdItems.length;
+            renderCommandResults();
+          }
+        } else if (e.key === "Enter") {
+          e.preventDefault();
+          const selected = state.cmdItems[state.cmdIndex];
+          if (selected) {
+            closeCommandPalette();
+            selected.action();
+          }
+        }
+      });
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (overlay && overlay.classList.contains("hidden")) {
+          openCommandPalette();
+        } else {
+          closeCommandPalette();
+        }
+      } else if (e.key === "Escape") {
+        if (overlay && !overlay.classList.contains("hidden")) {
+          closeCommandPalette();
+        } else {
+          closeProjectWorkspace();
+        }
+      }
+    });
+  }
+
+  /* =====================
+     6. Contact Form
+     ===================== */
+  function setupContactForm() {
+    const form = document.getElementById("contact-form");
+    const statusEl = document.getElementById("contact-status");
+    const submitBtn = document.getElementById("submitBtn");
+    if (!form || !statusEl) return;
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const formData = new FormData(form);
+      const payload = {
+        name: formData.get("name") || "",
+        email: formData.get("email") || "",
+        message: formData.get("message") || "",
       };
 
-      const target = map[raw];
-      if (target) {
-        scrollToSection(target);
-      }
+      if (submitBtn) submitBtn.disabled = true;
+      statusEl.textContent = "Sending...";
+      statusEl.className = "contact-status mono";
 
-      input.value = "";
+      try {
+        const res = await fetch("/contact", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          statusEl.textContent = data.error || "Failed to send message.";
+          statusEl.classList.add("error");
+        } else {
+          statusEl.textContent = "Message sent successfully. I will get back to you soon.";
+          statusEl.classList.add("success");
+          form.reset();
+        }
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Network error sending message.";
+        statusEl.classList.add("error");
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+  }
+
+  /* =====================
+     7. Context-Aware AI Assistant
+     ===================== */
+  function updateAIContextBadge() {
+    const badge = document.getElementById("ai-context-badge");
+    if (!badge) return;
+    if (state.activeContext && state.activeContext.project_name) {
+      badge.textContent = `Active Context: ${state.activeContext.project_name}`;
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
     }
+  }
+
+  function setupAIChatbot() {
+    const toggleBtn = document.getElementById("ai-chat-toggle");
+    const closeBtn = document.getElementById("ai-chat-close");
+    const panel = document.getElementById("ai-chat-panel");
+    const messagesContainer = document.getElementById("ai-chat-messages");
+    const inputField = document.getElementById("ai-chat-input");
+    const sendBtn = document.getElementById("ai-chat-send");
+    let hasOpened = false;
+
+    if (!toggleBtn || !panel || !messagesContainer || !inputField || !sendBtn) return;
+
+    function toggleChat() {
+      panel.classList.toggle("hidden");
+      if (!panel.classList.contains("hidden")) {
+        inputField.focus();
+        if (!hasOpened) {
+          hasOpened = true;
+          appendMessage(
+            "bot",
+            "Hi! Ask me about Akshat's background, skills, or any project you open in the workspace."
+          );
+        }
+      }
+    }
+
+    toggleBtn.addEventListener("click", toggleChat);
+    if (closeBtn) closeBtn.addEventListener("click", toggleChat);
+
+    function appendMessage(sender, text) {
+      const msgDiv = document.createElement("div");
+      msgDiv.className = `ai-msg ${sender}`;
+      msgDiv.textContent = text;
+      messagesContainer.appendChild(msgDiv);
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function showTypingIndicator() {
+      const typingDiv = document.createElement("div");
+      typingDiv.className = "ai-msg bot ai-typing";
+      typingDiv.id = "ai-typing-indicator";
+      typingDiv.innerHTML =
+        '<div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div>';
+      messagesContainer.appendChild(typingDiv);
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function removeTypingIndicator() {
+      const indicator = document.getElementById("ai-typing-indicator");
+      if (indicator) indicator.remove();
+    }
+
+    async function sendMessage() {
+      const text = inputField.value.trim();
+      if (!text) return;
+
+      inputField.value = "";
+      appendMessage("user", text);
+      showTypingIndicator();
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            context: state.activeContext,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        removeTypingIndicator();
+
+        if (!res.ok || !data.ok) {
+          appendMessage("error", data.error || "Unable to reach AI service.");
+        } else {
+          appendMessage("bot", data.reply);
+        }
+      } catch (err) {
+        console.error(err);
+        removeTypingIndicator();
+        appendMessage("error", "Network error. Please try again.");
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+    inputField.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+  }
+
+  /* =====================
+     Helpers & Init
+     ===================== */
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setupNavigation();
+    setupExplorerControls();
+    setupProjectWorkspace();
+    setupCommandPalette();
+    setupContactForm();
+    setupAIChatbot();
+    loadProjects();
+    loadGitStats();
   });
-}
-
-document.addEventListener("DOMContentLoaded", () => {
-  setupNav();
-  setupCommandInput();
-  setupContactForm();
-  typeBootLines();
-  setupAIChatbot();
-});
-
-function setupAIChatbot() {
-  const toggleBtn = document.getElementById("ai-chat-toggle");
-  const closeBtn = document.getElementById("ai-chat-close");
-  const panel = document.getElementById("ai-chat-panel");
-  const messagesContainer = document.getElementById("ai-chat-messages");
-  const inputField = document.getElementById("ai-chat-input");
-  const sendBtn = document.getElementById("ai-chat-send");
-  let hasOpened = false;
-
-  if (!toggleBtn || !panel || !messagesContainer || !inputField || !sendBtn) return;
-
-  function toggleChat() {
-    panel.classList.toggle("hidden");
-    if (!panel.classList.contains("hidden")) {
-      inputField.focus();
-      if (!hasOpened) {
-        hasOpened = true;
-        appendMessage("bot", "Hi! I'm Akshat's AI assistant. Ask me about his projects, skills, or GitHub work.");
-      }
-    }
-  }
-
-  toggleBtn.addEventListener("click", toggleChat);
-  closeBtn.addEventListener("click", toggleChat);
-
-  function appendMessage(sender, text) {
-    const msgDiv = document.createElement("div");
-    msgDiv.className = `ai-msg ${sender}`;
-    msgDiv.textContent = text;
-    messagesContainer.appendChild(msgDiv);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
-  }
-
-  function showTypingIndicator() {
-    const typingDiv = document.createElement("div");
-    typingDiv.className = "ai-msg bot ai-typing";
-    typingDiv.id = "ai-typing-indicator";
-    typingDiv.innerHTML = '<div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div>';
-    messagesContainer.appendChild(typingDiv);
-    messagesContainer.scrollTop = messagesContainer.scrollHeight;
-    return typingDiv;
-  }
-
-  function removeTypingIndicator() {
-    const indicator = document.getElementById("ai-typing-indicator");
-    if (indicator) indicator.remove();
-  }
-
-  async function sendMessage() {
-    const text = inputField.value.trim();
-    if (!text) return;
-
-    inputField.value = "";
-    appendMessage("user", text);
-
-    const typingIndicator = showTypingIndicator();
-
-    try {
-      const res = await fetch("/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text })
-      });
-
-      const data = await res.json().catch(() => ({}));
-      
-      removeTypingIndicator();
-
-      if (!res.ok || !data.ok) {
-        appendMessage("error", data.error || "Sorry, I couldn't reach the server.");
-      } else {
-        appendMessage("bot", data.reply);
-      }
-    } catch (err) {
-      console.error(err);
-      removeTypingIndicator();
-      appendMessage("error", "Network error. Please try again later.");
-    }
-  }
-
-  sendBtn.addEventListener("click", sendMessage);
-  inputField.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") sendMessage();
-  });
-}
-
+})();

@@ -1,0 +1,36 @@
+[
+  {
+    "id": "log-001",
+    "date": "2026-12",
+    "tag": "Architecture",
+    "title": "Replacing Static Portfolio Cards with a Dynamic GitHub + Groq Workspace",
+    "summary": "Moved away from hardcoded project descriptions toward an on-demand pipeline: GitHub metadata -> README retrieval -> Groq structured JSON analysis -> hash-based caching.",
+    "details": [
+      "Problem: Static project cards drift out of sync with actual repositories and hide how systems are structured.",
+      "Decision: Compute a SHA-256 hash of repository update timestamps, README content, and file tree on the Flask backend so Groq is only called when repository state actually changes.",
+      "Trade-off: Using in-memory + temp-directory JSON caching keeps serverless deployments lightweight without requiring a database, while still supporting manual refresh."
+    ]
+  },
+  {
+    "id": "log-002",
+    "date": "2026-11",
+    "tag": "AI / Grounding",
+    "title": "Enforcing Strict JSON Grounding for Automated Repository Analysis",
+    "summary": "Structured LLM extraction fails gracefully only when schema validation and strict null-on-missing rules are enforced on the server.",
+    "details": [
+      "Lesson learned: Asking a fast model to summarize a sparse README without explicit constraints leads to fabricated architecture layers or performance claims.",
+      "Approach: Constrain the prompt to return null or empty arrays for undocumented fields, validate/normalize the JSON in Python, and fall back to raw GitHub metadata when analysis is unavailable."
+    ]
+  },
+  {
+    "id": "log-003",
+    "date": "2026-10",
+    "tag": "ML Systems",
+    "title": "Separating Data Preprocessing from Inference in Streamlit & Flask Apps",
+    "summary": "Keeping feature engineering and model serialization modular prevents training-serving skew in small Python ML deployments.",
+    "details": [
+      "Observation: Notebooks are great for exploratory data analysis, but shipping models requires deterministic preprocessing pipelines.",
+      "Practice: Package encoders, scalers, and inference wrappers into standalone Python modules before wiring them to a UI."
+    ]
+  }
+]

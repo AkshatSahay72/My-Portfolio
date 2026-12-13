@@ -1,30 +1,78 @@
+import hashlib
+import json
 import os
+import re
+import tempfile
+from typing import Any, Dict, List, Optional
 
+import requests
 from flask import Flask, jsonify, render_template, request
 from groq import Groq
 
-from utils.github_api import get_github_stats, get_projects
+from utils.github_api import (
+    get_github_stats,
+    get_projects,
+    get_repo_details,
+    get_repo_readme,
+    get_repo_tree,
+)
 
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+except ImportError:
+    pass
 
 app = Flask(__name__)
 
+GITHUB_USERNAME = "AkshatSahay72"
+WORKSPACE_CACHE_FILE = os.path.join(
+    tempfile.gettempdir(), "akshat_portfolio_workspace_cache.json"
+)
+_WORKSPACE_MEMORY_CACHE: Dict[str, Dict[str, Any]] = {}
 
-def get_certificates():
+
+def _load_disk_cache() -> Dict[str, Dict[str, Any]]:
+    try:
+        if os.path.isfile(WORKSPACE_CACHE_FILE):
+            with open(WORKSPACE_CACHE_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+    except Exception as exc:
+        print(f"[Cache] Unable to read disk cache: {exc}")
+    return {}
+
+
+def _save_disk_cache(cache_data: Dict[str, Dict[str, Any]]) -> None:
+    try:
+        with open(WORKSPACE_CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump(cache_data, f)
+    except Exception as exc:
+        print(f"[Cache] Unable to write disk cache: {exc}")
+
+
+def get_certificates() -> List[Dict[str, str]]:
     """
     Fetch certificates directly from the Google Drive API using a folder ID.
     Returns a list of dicts with 'name' and 'link' keys.
     """
     api_key = os.getenv("GOOGLE_API_KEY")
     folder_id = "1VKo61wTGJfuQVPaBbfe-SqAXqJPH4Io-"
-    certificates = []
+    certificates: List[Dict[str, str]] = []
 
     if api_key:
-        url = f"https://www.googleapis.com/drive/v3/files?q='{folder_id}'+in+parents+and+trashed=false&key={api_key}&fields=files(id,name)"
+        url = (
+            f"https://www.googleapis.com/drive/v3/files"
+            f"?q='{folder_id}'+in+parents+and+trashed=false"
+            f"&key={api_key}&fields=files(id,name)"
+        )
         try:
-            response = requests.get(url)
+            response = requests.get(url, timeout=10)
             response.raise_for_status()
             data = response.json()
-            
+
             for file in data.get("files", []):
                 file_name = file.get("name", "").rsplit(".", 1)[0].replace("_", " ")
                 file_id = file.get("id")
@@ -39,7 +87,6 @@ def get_certificates():
     else:
         print("GOOGLE_API_KEY environment variable not set. Cannot fetch certificates.")
 
-    print("Loaded certificates from Google Drive:", certificates)
     return certificates
 
 
@@ -66,35 +113,374 @@ def get_profile_image_path() -> str:
             if name in existing:
                 return f"images/{name}"
 
-    # Fallback to the default expected path
-    return "images/Profile_Picture.jpg"
+    return "images/Profile_Picture.jpeg"
+
+
+def _load_engineering_logs() -> List[Dict[str, Any]]:
+    log_path = os.path.join(app.root_path, "data", "engineering_log.json")
+    try:
+        if os.path.isfile(log_path):
+            with open(log_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return data
+    except Exception as exc:
+        print(f"[EngineeringLog] Failed to load log file: {exc}")
+    return []
+
+
+def _extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
+    if not raw_text:
+        return None
+    text = raw_text.strip()
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return parsed
+    except ValueError:
+        pass
+
+    match = re.search(r"\{[\s\S]*\}", text)
+    if match:
+        try:
+            parsed = json.loads(match.group(0))
+            if isinstance(parsed, dict):
+                return parsed
+        except ValueError:
+            return None
+    return None
+
+
+def _as_str_list(val: Any) -> List[str]:
+    if not isinstance(val, list):
+        return []
+    out: List[str] = []
+    for item in val:
+        if isinstance(item, str) and item.strip():
+            out.append(item.strip())
+        elif isinstance(item, dict):
+            label = item.get("name") or item.get("title") or item.get("stage")
+            desc = item.get("description") or item.get("purpose") or item.get("detail")
+            if label and desc:
+                out.append(f"{label}: {desc}")
+            elif label:
+                out.append(str(label))
+    return out
+
+
+def _normalize_analysis(raw: Dict[str, Any], repo_name: str, repo_files: List[str]) -> Dict[str, Any]:
+    workflow_raw = raw.get("workflow")
+    workflow: List[Dict[str, str]] = []
+    if isinstance(workflow_raw, list):
+        for item in workflow_raw:
+            if isinstance(item, dict) and (item.get("stage") or item.get("name")):
+                workflow.append(
+                    {
+                        "stage": str(item.get("stage") or item.get("name")).strip(),
+                        "description": str(item.get("description") or "").strip(),
+                    }
+                )
+            elif isinstance(item, str) and item.strip():
+                workflow.append({"stage": item.strip(), "description": ""})
+
+    arch_raw = raw.get("architecture")
+    architecture: List[Dict[str, Any]] = []
+    if isinstance(arch_raw, list):
+        for item in arch_raw:
+            if isinstance(item, dict) and (item.get("name") or item.get("component")):
+                architecture.append(
+                    {
+                        "name": str(item.get("name") or item.get("component")).strip(),
+                        "responsibility": str(item.get("responsibility") or item.get("description") or "").strip(),
+                        "connects_to": _as_str_list(item.get("connects_to")),
+                        "files": _as_str_list(item.get("files")),
+                    }
+                )
+
+    components_raw = raw.get("key_components")
+    key_components: List[Dict[str, str]] = []
+    if isinstance(components_raw, list):
+        for item in components_raw:
+            if isinstance(item, dict) and item.get("name"):
+                key_components.append(
+                    {
+                        "name": str(item.get("name")).strip(),
+                        "purpose": str(item.get("purpose") or item.get("description") or "").strip(),
+                    }
+                )
+            elif isinstance(item, str) and item.strip():
+                key_components.append({"name": item.strip(), "purpose": ""})
+
+    demo_raw = raw.get("demo_simulation")
+    demo_simulation: Optional[Dict[str, Any]] = None
+    if isinstance(demo_raw, dict) and isinstance(demo_raw.get("steps"), list) and demo_raw["steps"]:
+        steps = []
+        for s in demo_raw["steps"]:
+            if isinstance(s, dict) and s.get("label"):
+                steps.append(
+                    {
+                        "label": str(s.get("label")).strip(),
+                        "input_example": str(s.get("input_example") or "").strip() or None,
+                        "output_example": str(s.get("output_example") or "").strip() or None,
+                        "explanation": str(s.get("explanation") or "").strip(),
+                    }
+                )
+        if steps:
+            demo_simulation = {
+                "title": str(demo_raw.get("title") or f"{repo_name} Pipeline Walkthrough").strip(),
+                "description": str(demo_raw.get("description") or "Simulated walkthrough derived from documented repository stages.").strip(),
+                "steps": steps,
+            }
+
+    source_files = _as_str_list(raw.get("source_files"))
+    if not source_files and repo_files:
+        source_files = repo_files[:15]
+
+    def _opt_str(v: Any) -> Optional[str]:
+        if isinstance(v, str) and v.strip() and v.strip().lower() not in {"null", "none", "n/a", "unavailable"}:
+            return v.strip()
+        return None
+
+    return {
+        "project_name": _opt_str(raw.get("project_name")) or repo_name,
+        "overview": _opt_str(raw.get("overview")),
+        "problem": _opt_str(raw.get("problem")),
+        "solution": _opt_str(raw.get("solution")),
+        "technologies": _as_str_list(raw.get("technologies")),
+        "workflow": workflow,
+        "architecture": architecture,
+        "key_components": key_components,
+        "technical_decisions": _as_str_list(raw.get("technical_decisions")),
+        "challenges": _as_str_list(raw.get("challenges")),
+        "limitations": _as_str_list(raw.get("limitations")),
+        "future_improvements": _as_str_list(raw.get("future_improvements")),
+        "source_files": source_files,
+        "demo_simulation": demo_simulation,
+    }
+
+
+def _analyze_repo_with_groq(
+    repo_meta: Dict[str, Any],
+    readme_info: Dict[str, Any],
+    repo_files: List[str],
+    force_refresh: bool = False,
+) -> Dict[str, Any]:
+    repo_name = repo_meta.get("name") or "unknown"
+    readme_text = readme_info.get("content") or ""
+    hash_input = "|".join(
+        [
+            str(repo_meta.get("updated_at") or ""),
+            str(repo_meta.get("pushed_at") or ""),
+            str(repo_meta.get("description") or ""),
+            readme_text,
+            ",".join(repo_files[:30]),
+        ]
+    )
+    content_hash = hashlib.sha256(hash_input.encode("utf-8")).hexdigest()
+    cache_key = f"{GITHUB_USERNAME}/{repo_name}"
+
+    if not force_refresh:
+        mem_entry = _WORKSPACE_MEMORY_CACHE.get(cache_key)
+        if mem_entry and mem_entry.get("hash") == content_hash:
+            return {
+                "ai_status": "ready",
+                "cached": True,
+                "content_hash": content_hash,
+                "analysis": mem_entry["analysis"],
+            }
+
+        disk_cache = _load_disk_cache()
+        disk_entry = disk_cache.get(cache_key)
+        if disk_entry and disk_entry.get("hash") == content_hash:
+            _WORKSPACE_MEMORY_CACHE[cache_key] = disk_entry
+            return {
+                "ai_status": "ready",
+                "cached": True,
+                "content_hash": content_hash,
+                "analysis": disk_entry["analysis"],
+            }
+
+    groq_api_key = os.getenv("GROQ_API_KEY")
+    if not groq_api_key:
+        return {
+            "ai_status": "unavailable",
+            "ai_error": "AI analysis service is not configured on the server (missing GROQ_API_KEY).",
+            "cached": False,
+            "content_hash": content_hash,
+            "analysis": None,
+        }
+
+    truncated_readme = readme_text[:10000] if readme_text else "(No README file found in repository.)"
+    files_preview = "\n".join(repo_files[:60]) if repo_files else "(File tree unavailable)"
+
+    system_prompt = (
+        "You are a senior software engineer analyzing a GitHub repository for an engineering portfolio.\n"
+        "STRICT GROUNDING RULES:\n"
+        "- Extract and summarize ONLY facts explicitly supported by the repository metadata, README, and file tree.\n"
+        "- NEVER invent features, benchmarks, metrics, architecture layers, or undocumented future plans.\n"
+        "- If a field is not documented in the source material, return null (for strings) or [] (for arrays).\n"
+        "- Return ONLY valid JSON matching the exact schema requested."
+    )
+
+    user_prompt = (
+        f"Analyze repository '{repo_name}' and return a single JSON object with these keys:\n"
+        "{\n"
+        '  "project_name": string,\n'
+        '  "overview": string or null,\n'
+        '  "problem": string or null,\n'
+        '  "solution": string or null,\n'
+        '  "technologies": [string],\n'
+        '  "workflow": [{"stage": string, "description": string}],\n'
+        '  "architecture": [{"name": string, "responsibility": string, "connects_to": [string], "files": [string]}],\n'
+        '  "key_components": [{"name": string, "purpose": string}],\n'
+        '  "technical_decisions": [string],\n'
+        '  "challenges": [string],\n'
+        '  "limitations": [string],\n'
+        '  "future_improvements": [string],\n'
+        '  "source_files": [string],\n'
+        '  "demo_simulation": {"title": string, "description": string, "steps": [{"label": string, "input_example": string or null, "output_example": string or null, "explanation": string}]} or null\n'
+        "}\n\n"
+        f"Repository Metadata:\n{json.dumps(repo_meta, indent=2)}\n\n"
+        f"Repository Files:\n{files_preview}\n\n"
+        f"README Content:\n{truncated_readme}"
+    )
+
+    try:
+        client = Groq(api_key=groq_api_key)
+        completion = client.chat.completions.create(
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            model="llama-3.1-8b-instant",
+            temperature=0.2,
+            max_tokens=1400,
+            response_format={"type": "json_object"},
+        )
+        raw_reply = completion.choices[0].message.content or ""
+        parsed = _extract_json_object(raw_reply)
+        if not parsed:
+            return {
+                "ai_status": "unavailable",
+                "ai_error": "Model returned an invalid JSON structure.",
+                "cached": False,
+                "content_hash": content_hash,
+                "analysis": None,
+            }
+
+        normalized = _normalize_analysis(parsed, repo_name, repo_files)
+        cache_entry = {"hash": content_hash, "analysis": normalized}
+        _WORKSPACE_MEMORY_CACHE[cache_key] = cache_entry
+        disk_cache = _load_disk_cache()
+        disk_cache[cache_key] = cache_entry
+        _save_disk_cache(disk_cache)
+
+        return {
+            "ai_status": "ready",
+            "cached": False,
+            "content_hash": content_hash,
+            "analysis": normalized,
+        }
+    except Exception as exc:
+        print(f"[Groq] Workspace analysis error for {repo_name}: {exc}")
+        return {
+            "ai_status": "unavailable",
+            "ai_error": "Unable to generate AI summary right now. Showing repository metadata instead.",
+            "cached": False,
+            "content_hash": content_hash,
+            "analysis": None,
+        }
 
 
 @app.route("/")
 def home():
     certificates = get_certificates()
     profile_image = get_profile_image_path()
+    engineering_logs = _load_engineering_logs()
     return render_template(
         "index.html",
         certificates=certificates,
         profile_image=profile_image,
-        github_username="AkshatSahay72"
+        github_username=GITHUB_USERNAME,
+        engineering_logs=engineering_logs,
     )
 
 
 @app.route("/api/projects")
 def api_projects():
-    repos = get_projects("AkshatSahay72")
+    force_refresh = request.args.get("refresh", "").lower() == "true"
+    repos = get_projects(GITHUB_USERNAME, force_refresh=force_refresh)
     return jsonify(repos)
+
+
+@app.route("/api/projects/<repo_name>/workspace")
+def api_project_workspace(repo_name: str):
+    force_refresh = request.args.get("refresh", "").lower() == "true"
+
+    details_res = get_repo_details(GITHUB_USERNAME, repo_name, force_refresh=force_refresh)
+    if not details_res.get("ok"):
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "error": details_res.get("error", "Failed to load repository."),
+                }
+            ),
+            details_res.get("status", 500),
+        )
+
+    repo_meta = details_res["repo"]
+    readme_info = get_repo_readme(GITHUB_USERNAME, repo_name, force_refresh=force_refresh)
+    repo_files = get_repo_tree(
+        GITHUB_USERNAME,
+        repo_name,
+        default_branch=repo_meta.get("default_branch") or "main",
+        force_refresh=force_refresh,
+    )
+
+    ai_result = _analyze_repo_with_groq(
+        repo_meta=repo_meta,
+        readme_info=readme_info,
+        repo_files=repo_files,
+        force_refresh=force_refresh,
+    )
+
+    readme_excerpt = ""
+    if readme_info.get("found"):
+        readme_excerpt = readme_info["content"][:1800]
+
+    return jsonify(
+        {
+            "ok": True,
+            "repository": repo_meta,
+            "readme": {
+                "found": readme_info.get("found", False),
+                "filename": readme_info.get("filename"),
+                "html_url": readme_info.get("html_url"),
+                "reason": readme_info.get("reason"),
+                "excerpt": readme_excerpt,
+            },
+            "files": repo_files,
+            "ai_status": ai_result["ai_status"],
+            "ai_error": ai_result.get("ai_error"),
+            "cached": ai_result.get("cached", False),
+            "content_hash": ai_result.get("content_hash"),
+            "analysis": ai_result.get("analysis"),
+        }
+    )
 
 
 @app.route("/api/git_stats")
 def api_git_stats():
-    stats = get_github_stats("AkshatSahay72")
+    force_refresh = request.args.get("refresh", "").lower() == "true"
+    stats = get_github_stats(GITHUB_USERNAME, force_refresh=force_refresh)
     return jsonify(stats)
 
 
-import requests
+@app.route("/api/engineering-log")
+def api_engineering_log():
+    return jsonify(_load_engineering_logs())
+
 
 @app.route("/contact", methods=["POST"])
 def contact():
@@ -112,15 +498,21 @@ def contact():
     RESEND_API_KEY = os.getenv("RESEND_API_KEY")
 
     if not RESEND_API_KEY:
-        return jsonify({"ok": False, "error": "Email service not configured on server (Missing Resend API Key)."}), 500
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "error": "Email service not configured on server (Missing Resend API Key).",
+                }
+            ),
+            500,
+        )
 
     url = "https://api.resend.com/emails"
-
     headers = {
         "Authorization": f"Bearer {RESEND_API_KEY}",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
-
     payload = {
         "from": "Portfolio <onboarding@resend.dev>",
         "to": ["akshatsahay19@gmail.com"],
@@ -130,11 +522,11 @@ def contact():
         <p><b>Name:</b> {name}</p>
         <p><b>Email:</b> {email}</p>
         <p><b>Message:</b><br>{message}</p>
-        """
+        """,
     }
 
     try:
-        res = requests.post(url, headers=headers, json=payload)
+        res = requests.post(url, headers=headers, json=payload, timeout=10)
         res.raise_for_status()
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)}), 500
@@ -146,9 +538,11 @@ def contact():
 def chat():
     """
     Receive chat messages and return Groq AI responses.
+    Supports optional project workspace context when the user is inspecting a project.
     """
     data = request.get_json(silent=True) or {}
     user_message = (data.get("message") or "").strip()
+    project_context = data.get("context") if isinstance(data.get("context"), dict) else None
 
     if not user_message:
         return jsonify({"ok": False, "error": "Missing message content"}), 400
@@ -156,37 +550,52 @@ def chat():
     GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
     if not GROQ_API_KEY:
-        return jsonify({"ok": False, "error": "AI service not configured on server (Missing Groq API Key)."}), 500
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "error": "AI service not configured on server (Missing Groq API Key).",
+                }
+            ),
+            500,
+        )
 
     try:
         client = Groq(api_key=GROQ_API_KEY)
-        
+
         system_prompt = (
-            "You are a chatbot for Akshat Sahay's portfolio.\n"
-            
+            "You are Ask Akshat AI, an engineering assistant for Akshat Sahay's portfolio.\n"
             "About Akshat:\n"
-            "- BTech CSE student (3rd year)\n"
-            "- Aspiring AI/ML Engineer\n"
-            "- Skills: Python, C++, ML, Pandas, NumPy, Sklearn\n"
-            "- Projects: Titanic Survival Prediction (Streamlit), Fake News Detector (ongoing)\n"
-            
+            "- B.Tech CSE student at Lovely Professional University (CGPA 8.48)\n"
+            "- Aspiring AI/ML Engineer focused on Python, C++, ML, data analysis, Flask, and Streamlit\n"
             "Rules:\n"
-            "- Keep answers VERY SHORT (max 2 lines)\n"
-            "- Use simple, casual tone (like chatting, not formal)\n"
-            "- No bullet points unless asked\n"
-            "- No extra explanations\n"
-            "- Answer directly, no intro/outro\n"
-            "- Sound like a real person, not a resume\n"
+            "- Be concise, direct, and grounded strictly in the provided information.\n"
+            "- Never invent features, metrics, or facts not present in the context.\n"
+            "- If asked about something not in the context, state clearly that it is not documented.\n"
         )
+
+        max_tokens = 120
+        if project_context and project_context.get("project_name"):
+            max_tokens = 220
+            context_snippet = json.dumps(project_context, ensure_ascii=False)[:3500]
+            system_prompt += (
+                "\nActive Project Workspace Context (the user is currently viewing this project):\n"
+                f"{context_snippet}\n"
+                "Answer questions about this project using the context above without asking which project they mean."
+            )
+        else:
+            system_prompt += (
+                "- Keep general replies very short (max 2-3 lines) in a natural, conversational tone."
+            )
 
         chat_completion = client.chat.completions.create(
             messages=[
                 {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_message}
+                {"role": "user", "content": user_message},
             ],
             model="llama-3.1-8b-instant",
-            max_tokens=80, 
-            temperature=0.7
+            max_tokens=max_tokens,
+            temperature=0.4 if project_context else 0.7,
         )
 
         reply = chat_completion.choices[0].message.content
@@ -194,7 +603,15 @@ def chat():
 
     except Exception as exc:
         print(f"Error communicating with Groq API: {exc}")
-        return jsonify({"ok": False, "error": "Failed to generate AI response. Please try again later."}), 500
+        return (
+            jsonify(
+                {
+                    "ok": False,
+                    "error": "Failed to generate AI response. Please try again later.",
+                }
+            ),
+            500,
+        )
 
 
 if __name__ == "__main__":
