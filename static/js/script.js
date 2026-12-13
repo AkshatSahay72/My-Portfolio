@@ -1,12 +1,15 @@
 (() => {
   "use strict";
 
+  const INITIAL_PROJECT_COUNT = 6;
+
   const state = {
     projects: [],
     language: "all",
     topic: "all",
     sort: "updated",
     query: "",
+    showAllProjects: false,
     activeRepo: null,
     activeContext: null,
     cmdIndex: 0,
@@ -63,11 +66,25 @@
       });
     });
 
-    // Scroll spy for sidebar active state
+    // Scroll spy for sidebar active state & section reveal
     const sections = document.querySelectorAll(".workspace-section[id]");
     const navItems = document.querySelectorAll(".nav-item[data-target]");
+    const overviewEl = document.getElementById("overview");
+    if (overviewEl) overviewEl.classList.add("in-view");
+
     if ("IntersectionObserver" in window && sections.length) {
-      const observer = new IntersectionObserver(
+      const revealObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("in-view");
+            }
+          });
+        },
+        { threshold: 0.08 }
+      );
+
+      const spyObserver = new IntersectionObserver(
         (entries) => {
           entries.forEach((entry) => {
             if (!entry.isIntersecting) return;
@@ -79,7 +96,12 @@
         },
         { rootMargin: "-25% 0px -60% 0px" }
       );
-      sections.forEach((sec) => observer.observe(sec));
+      sections.forEach((sec) => {
+        revealObserver.observe(sec);
+        spyObserver.observe(sec);
+      });
+    } else {
+      sections.forEach((sec) => sec.classList.add("in-view"));
     }
   }
 
@@ -171,14 +193,32 @@
     });
 
     grid.innerHTML = "";
+    const moreBtn = document.getElementById("projects-more-btn");
 
     if (!filtered.length) {
       grid.innerHTML =
-        '<div class="surface-box mono text-muted">No repositories match the current filters.</div>';
+        '<div class="surface-box mono text-muted">No eligible repositories match the current filters.</div>';
+      if (moreBtn) moreBtn.classList.add("hidden");
       return;
     }
 
-    filtered.forEach((repo) => {
+    const visibleList = state.showAllProjects
+      ? filtered
+      : filtered.slice(0, INITIAL_PROJECT_COUNT);
+
+    if (moreBtn) {
+      if (filtered.length > INITIAL_PROJECT_COUNT) {
+        moreBtn.classList.remove("hidden");
+        const remaining = filtered.length - INITIAL_PROJECT_COUNT;
+        moreBtn.textContent = state.showAllProjects
+          ? "Show Featured Only"
+          : `View More Projects (+${remaining})`;
+      } else {
+        moreBtn.classList.add("hidden");
+      }
+    }
+
+    visibleList.forEach((repo, idx) => {
       const card = document.createElement("article");
       card.className = "explorer-card";
       card.tabIndex = 0;
@@ -207,11 +247,21 @@
       meta.className = "explorer-card-meta mono";
       const updatedStr = repo.pushed_at ? new Date(repo.pushed_at).toLocaleDateString() : "N/A";
       meta.innerHTML = `
-        <span>${repo.language || "Mixed"}</span>
+        <span>${escapeHtml(repo.language || "Mixed")}</span>
         <span>·</span>
         <span>Updated ${updatedStr}</span>
-        ${repo.archived ? "<span>· archived</span>" : ""}
+        ${repo.demo_url ? "<span>· Live Demo</span>" : ""}
       `;
+
+      card.appendChild(top);
+      card.appendChild(desc);
+      card.appendChild(meta);
+
+      // Mini Browser Preview for verified demo URLs (lazy-loaded on click)
+      if (repo.demo_url) {
+        const browserEl = createMiniBrowser(repo.demo_url, repo.name, true);
+        card.appendChild(browserEl);
+      }
 
       const actions = document.createElement("div");
       actions.className = "explorer-card-actions";
@@ -225,12 +275,9 @@
       extLinks.style.display = "flex";
       extLinks.style.gap = "8px";
 
-      if (repo.homepage && repo.homepage.trim()) {
-        const liveUrl = repo.homepage.startsWith("http")
-          ? repo.homepage.trim()
-          : `https://${repo.homepage.trim()}`;
+      if (repo.demo_url) {
         const demoLink = document.createElement("a");
-        demoLink.href = liveUrl;
+        demoLink.href = repo.demo_url;
         demoLink.target = "_blank";
         demoLink.rel = "noreferrer";
         demoLink.className = "btn btn-ghost btn-sm mono";
@@ -251,10 +298,6 @@
       }
 
       actions.appendChild(extLinks);
-
-      card.appendChild(top);
-      card.appendChild(desc);
-      card.appendChild(meta);
       card.appendChild(actions);
 
       card.addEventListener("click", () => openProjectWorkspace(repo.name));
@@ -266,7 +309,109 @@
       });
 
       grid.appendChild(card);
+      setTimeout(() => card.classList.add("card-visible"), Math.min(idx * 55, 330));
     });
+  }
+
+  function createMiniBrowser(demoUrl, repoName, compact = false) {
+    const wrapper = document.createElement("div");
+    wrapper.className = compact ? "project-browser project-browser-card" : "project-browser";
+    wrapper.addEventListener("click", (e) => e.stopPropagation());
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "browser-toolbar";
+
+    const controls = document.createElement("span");
+    controls.className = "window-controls";
+    controls.setAttribute("aria-hidden", "true");
+    controls.innerHTML = "<i></i><i></i><i></i>";
+
+    const urlBar = document.createElement("span");
+    urlBar.className = "browser-url mono";
+    urlBar.textContent = demoUrl.replace(/^https?:\/\//, "");
+    urlBar.title = demoUrl;
+
+    const loadBtn = document.createElement("button");
+    loadBtn.type = "button";
+    loadBtn.className = "btn btn-ghost btn-sm mono";
+    loadBtn.textContent = "Preview";
+
+    const extBtn = document.createElement("a");
+    extBtn.href = demoUrl;
+    extBtn.target = "_blank";
+    extBtn.rel = "noreferrer";
+    extBtn.className = "btn btn-ghost btn-sm mono";
+    extBtn.textContent = "↗";
+    extBtn.title = "Open externally";
+
+    toolbar.appendChild(controls);
+    toolbar.appendChild(urlBar);
+    toolbar.appendChild(loadBtn);
+    toolbar.appendChild(extBtn);
+
+    const viewport = document.createElement("div");
+    viewport.className = "browser-viewport";
+
+    const placeholder = document.createElement("div");
+    placeholder.className = "browser-placeholder mono";
+    placeholder.textContent = "Lazy preview — click Preview to load";
+
+    const iframe = document.createElement("iframe");
+    iframe.title = `${repoName} live preview`;
+    iframe.className = "hidden";
+    iframe.loading = "lazy";
+    iframe.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups");
+
+    const fallback = document.createElement("div");
+    fallback.className = "browser-fallback hidden";
+    fallback.innerHTML = `
+      <span class="mono">Embedded preview blocked or unavailable.</span>
+      <a href="${escapeHtml(demoUrl)}" target="_blank" rel="noreferrer" class="btn btn-primary btn-sm mono">
+        Open Live Site ↗
+      </a>
+    `;
+
+    viewport.appendChild(placeholder);
+    viewport.appendChild(iframe);
+    viewport.appendChild(fallback);
+
+    loadBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (iframe.src) return;
+      loadBtn.disabled = true;
+      loadBtn.textContent = "Loading...";
+      placeholder.textContent = "Connecting to live deployment...";
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          loadBtn.textContent = "Open ↗";
+        }
+      }, 4500);
+
+      iframe.addEventListener("load", () => {
+        settled = true;
+        clearTimeout(timer);
+        placeholder.classList.add("hidden");
+        iframe.classList.remove("hidden");
+        loadBtn.textContent = "Loaded";
+      });
+
+      iframe.addEventListener("error", () => {
+        settled = true;
+        clearTimeout(timer);
+        placeholder.classList.add("hidden");
+        iframe.classList.add("hidden");
+        fallback.classList.remove("hidden");
+        loadBtn.textContent = "Blocked";
+      });
+
+      iframe.src = demoUrl;
+    });
+
+    wrapper.appendChild(toolbar);
+    wrapper.appendChild(viewport);
+    return wrapper;
   }
 
   async function loadProjects(forceRefresh = false) {
@@ -300,6 +445,14 @@
     const topicSelect = document.getElementById("project-topic-select");
     const sortSelect = document.getElementById("project-sort-select");
     const refreshBtn = document.getElementById("refresh-projects-btn");
+    const moreBtn = document.getElementById("projects-more-btn");
+
+    if (moreBtn) {
+      moreBtn.addEventListener("click", () => {
+        state.showAllProjects = !state.showAllProjects;
+        renderProjectExplorer();
+      });
+    }
 
     if (searchInput) {
       searchInput.addEventListener("input", (e) => {
@@ -394,6 +547,59 @@
       nodesEl.appendChild(btn);
       if (idx === 0) selectNode(node, btn);
     });
+  }
+
+  function setupWorkspaceLiveDemo(demoUrl) {
+    const box = document.getElementById("pw-live-demo-box");
+    const extLink = document.getElementById("pw-demo-ext-link");
+    const urlEl = document.getElementById("pw-browser-url");
+    const loadBtn = document.getElementById("pw-load-iframe-btn");
+    const placeholder = document.getElementById("pw-browser-placeholder");
+    const iframe = document.getElementById("pw-browser-iframe");
+    const fallback = document.getElementById("pw-browser-fallback");
+    const fallbackLink = document.getElementById("pw-browser-fallback-link");
+    if (!box || !iframe) return;
+
+    // Reset state
+    iframe.removeAttribute("src");
+    iframe.classList.add("hidden");
+    fallback.classList.add("hidden");
+    placeholder.classList.remove("hidden");
+    placeholder.textContent = 'Click "Load Preview" to embed the live application, or open externally.';
+
+    if (!demoUrl) {
+      box.classList.add("hidden");
+      return;
+    }
+
+    box.classList.remove("hidden");
+    urlEl.textContent = demoUrl.replace(/^https?:\/\//, "");
+    extLink.href = demoUrl;
+    fallbackLink.href = demoUrl;
+    loadBtn.disabled = false;
+    loadBtn.textContent = "Load Preview";
+
+    loadBtn.onclick = () => {
+      if (iframe.src) return;
+      loadBtn.disabled = true;
+      loadBtn.textContent = "Loading...";
+      placeholder.textContent = "Connecting to live deployment...";
+
+      iframe.onload = () => {
+        placeholder.classList.add("hidden");
+        iframe.classList.remove("hidden");
+        loadBtn.textContent = "Loaded";
+      };
+
+      iframe.onerror = () => {
+        placeholder.classList.add("hidden");
+        iframe.classList.add("hidden");
+        fallback.classList.remove("hidden");
+        loadBtn.textContent = "Blocked";
+      };
+
+      iframe.src = demoUrl;
+    };
   }
 
   function renderSimulation(sim) {
@@ -553,6 +759,7 @@
     );
 
     // Repository & Simulation Tab
+    setupWorkspaceLiveDemo(repo.demo_url);
     renderSimulation(analysis.demo_simulation);
 
     const filesList = document.getElementById("pw-files-list");

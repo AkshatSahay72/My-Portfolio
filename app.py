@@ -10,6 +10,7 @@ from flask import Flask, jsonify, render_template, request
 from groq import Groq
 
 from utils.github_api import (
+    extract_verified_demo_url,
     get_github_stats,
     get_projects,
     get_repo_details,
@@ -431,6 +432,10 @@ def api_project_workspace(repo_name: str):
 
     repo_meta = details_res["repo"]
     readme_info = get_repo_readme(GITHUB_USERNAME, repo_name, force_refresh=force_refresh)
+    repo_meta["readme_available"] = readme_info.get("found", False)
+    repo_meta["demo_url"] = extract_verified_demo_url(
+        repo_meta, readme_info.get("content", "")
+    )
     repo_files = get_repo_tree(
         GITHUB_USERNAME,
         repo_name,

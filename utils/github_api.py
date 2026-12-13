@@ -1,9 +1,11 @@
 import base64
 import os
+import re
 import time
 from collections import Counter
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 import requests
 
@@ -12,6 +14,37 @@ PROJECTS_CACHE_TTL = 600  # 10 minutes
 REPO_DETAIL_CACHE_TTL = 1800  # 30 minutes
 
 _CACHE: Dict[str, Tuple[float, Any]] = {}
+
+_BLOCKED_DEMO_DOMAINS = {
+    "github.com",
+    "www.github.com",
+    "raw.githubusercontent.com",
+    "gist.github.com",
+    "shields.io",
+    "img.shields.io",
+    "badge.fury.io",
+    "linkedin.com",
+    "www.linkedin.com",
+    "twitter.com",
+    "x.com",
+    "youtube.com",
+    "youtu.be",
+    "colab.research.google.com",
+    "drive.google.com",
+}
+
+_KNOWN_HOSTING_SUFFIXES = (
+    ".vercel.app",
+    ".streamlit.app",
+    ".onrender.com",
+    ".netlify.app",
+    ".herokuapp.com",
+    ".github.io",
+    ".pages.dev",
+    ".hf.space",
+    ".railway.app",
+    "akshatsahay.space",
+)
 
 
 def _cache_get(key: str, ttl: int) -> Optional[Any]:
@@ -55,12 +88,85 @@ def _github_headers() -> Dict[str, str]:
     return headers
 
 
-def _serialize_repo(repo: Dict[str, Any]) -> Dict[str, Any]:
+def _normalize_external_url(raw_url: Optional[str]) -> Optional[str]:
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    candidate = raw_url.strip().rstrip(").,;\"'")
+    if not candidate:
+        return None
+    if not candidate.startswith(("http://", "https://")):
+        if "." in candidate and " " not in candidate:
+            candidate = f"https://{candidate}"
+        else:
+            return None
+    try:
+        parsed = urlparse(candidate)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return None
+        host = parsed.netloc.lower().split(":")[0]
+        if host in _BLOCKED_DEMO_DOMAINS:
+            return None
+        return candidate
+    except Exception:
+        return None
+
+
+def extract_verified_demo_url(repo: Dict[str, Any], readme_content: str = "") -> Optional[str]:
+    """
+    Extract a verified live demo URL from repository homepage or explicit
+    live/demo/deployment links in the README. Never treats GitHub repo URLs
+    or arbitrary external links as live demos.
+    """
+    homepage_url = _normalize_external_url(repo.get("homepage"))
+    if homepage_url:
+        return homepage_url
+
+    if not readme_content:
+        return None
+
+    # 1. Explicit markdown links with demo/live/app/deploy labels
+    md_links = re.findall(r"\[([^\]]{1,60})\]\((https?://[^\s\)]+)\)", readme_content, re.IGNORECASE)
+    for label, url in md_links:
+        label_lower = label.lower()
+        if any(kw in label_lower for kw in ("live demo", "demo", "live app", "website", "deployed", "try it", "preview", "app")):
+            normalized = _normalize_external_url(url)
+            if normalized:
+                return normalized
+
+    # 2. Lines mentioning demo/live/deployment with a URL
+    for line in readme_content.splitlines():
+        line_lower = line.lower()
+        if any(kw in line_lower for kw in ("live demo", "demo:", "live:", "deployed at", "deployment", "website:")):
+            urls = re.findall(r"https?://[^\s\)\]>\"']+", line)
+            for u in urls:
+                normalized = _normalize_external_url(u)
+                if normalized:
+                    return normalized
+
+    # 3. Known deployment hosting domains in README
+    all_urls = re.findall(r"https?://[^\s\)\]>\"']+", readme_content)
+    for u in all_urls:
+        normalized = _normalize_external_url(u)
+        if not normalized:
+            continue
+        host = urlparse(normalized).netloc.lower().split(":")[0]
+        if any(host.endswith(suffix) or host == suffix for suffix in _KNOWN_HOSTING_SUFFIXES):
+            return normalized
+
+    return None
+
+
+def _serialize_repo(
+    repo: Dict[str, Any],
+    readme_available: Optional[bool] = None,
+    demo_url: Optional[str] = None,
+) -> Dict[str, Any]:
     return {
         "name": repo.get("name"),
-        "description": repo.get("description"),
+        "description": (repo.get("description") or "").strip() or None,
         "html_url": repo.get("html_url"),
         "homepage": repo.get("homepage"),
+        "demo_url": demo_url,
         "language": repo.get("language"),
         "topics": repo.get("topics") or [],
         "stargazers_count": repo.get("stargazers_count", 0) or 0,
@@ -71,15 +177,12 @@ def _serialize_repo(repo: Dict[str, Any]) -> Dict[str, Any]:
         "updated_at": repo.get("updated_at"),
         "pushed_at": repo.get("pushed_at"),
         "open_issues_count": repo.get("open_issues_count", 0) or 0,
+        "readme_available": readme_available,
     }
 
 
-def get_projects(username: str, force_refresh: bool = False) -> List[Dict[str, Any]]:
-    """
-    Fetch non-fork public repositories for the given user from GitHub.
-    Cached for PROJECTS_CACHE_TTL seconds to avoid rate-limit exhaustion.
-    """
-    cache_key = f"projects:{username}"
+def _fetch_raw_non_fork_repos(username: str, force_refresh: bool = False) -> List[Dict[str, Any]]:
+    cache_key = f"raw_repos:{username}"
     if not force_refresh:
         cached = _cache_get(cache_key, PROJECTS_CACHE_TTL)
         if cached is not None:
@@ -92,10 +195,8 @@ def get_projects(username: str, force_refresh: bool = False) -> List[Dict[str, A
         "direction": "desc",
     }
 
-    headers = _github_headers()
-
     try:
-        resp = requests.get(url, headers=headers, params=params, timeout=10)
+        resp = requests.get(url, headers=_github_headers(), params=params, timeout=10)
     except requests.RequestException as exc:
         print(f"[GitHub] Request error when fetching repos: {exc}")
         return []
@@ -109,8 +210,7 @@ def get_projects(username: str, force_refresh: bool = False) -> List[Dict[str, A
     )
 
     if resp.status_code != 200:
-        body_preview = resp.text[:500]
-        print(f"[GitHub] Repo API error body snippet: {body_preview}")
+        print(f"[GitHub] Repo API error body snippet: {resp.text[:500]}")
         return []
 
     try:
@@ -119,14 +219,57 @@ def get_projects(username: str, force_refresh: bool = False) -> List[Dict[str, A
         print(f"[GitHub] Failed to decode repo JSON: {exc}")
         return []
 
-    repos: List[Dict[str, Any]] = []
-    for repo in data:
-        if repo.get("fork"):
-            continue
-        repos.append(_serialize_repo(repo))
+    non_forks = [repo for repo in data if not repo.get("fork")]
+    _cache_set(cache_key, non_forks)
+    return non_forks
 
-    # Sort by stars then recent activity (pushed_at), both descending
-    repos.sort(
+
+def get_projects(username: str, force_refresh: bool = False) -> List[Dict[str, Any]]:
+    """
+    Fetch curated, eligible repositories for the portfolio:
+    1. Not a fork and not archived.
+    2. stargazers_count > 0.
+    3. Non-empty repository description.
+    4. Available, non-empty README file.
+    Ranked by stars then recent push date descending.
+    """
+    cache_key = f"curated_projects:{username}"
+    if not force_refresh:
+        cached = _cache_get(cache_key, PROJECTS_CACHE_TTL)
+        if cached is not None:
+            return cached
+
+    raw_repos = _fetch_raw_non_fork_repos(username, force_refresh=force_refresh)
+    eligible: List[Dict[str, Any]] = []
+
+    for repo in raw_repos:
+        if repo.get("archived"):
+            continue
+        stars = repo.get("stargazers_count", 0) or 0
+        if stars <= 0:
+            continue
+        description = (repo.get("description") or "").strip()
+        if not description:
+            continue
+
+        repo_name = repo.get("name")
+        if not repo_name:
+            continue
+
+        readme_info = get_repo_readme(username, repo_name, force_refresh=force_refresh)
+        if not readme_info.get("found"):
+            continue
+
+        demo_url = extract_verified_demo_url(repo, readme_info.get("content", ""))
+        eligible.append(
+            _serialize_repo(
+                repo,
+                readme_available=True,
+                demo_url=demo_url,
+            )
+        )
+
+    eligible.sort(
         key=lambda r: (
             r.get("stargazers_count", 0),
             r.get("pushed_at") or "",
@@ -134,8 +277,8 @@ def get_projects(username: str, force_refresh: bool = False) -> List[Dict[str, A
         reverse=True,
     )
 
-    _cache_set(cache_key, repos)
-    return repos
+    _cache_set(cache_key, eligible)
+    return eligible
 
 
 def get_github_stats(username: str, force_refresh: bool = False) -> Dict[str, Any]:
@@ -148,9 +291,9 @@ def get_github_stats(username: str, force_refresh: bool = False) -> Dict[str, An
         if cached is not None:
             return cached
 
-    repos = get_projects(username, force_refresh=force_refresh)
+    repos = _fetch_raw_non_fork_repos(username, force_refresh=force_refresh)
     repo_count = len(repos)
-    total_stars = sum(r.get("stargazers_count", 0) for r in repos)
+    total_stars = sum((r.get("stargazers_count", 0) or 0) for r in repos)
 
     languages = [r.get("language") for r in repos if r.get("language")]
     top_language = None

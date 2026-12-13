@@ -16,6 +16,12 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
 <body>
+    <!-- Subtle Workshop Ambient Background -->
+    <div class="workshop-bg" aria-hidden="true">
+        <div class="workshop-grid"></div>
+        <div class="workshop-ambient-glow"></div>
+    </div>
+
     <!-- Mobile / Tablet Compact Top Bar -->
     <header class="mobile-topbar" id="mobile-topbar">
         <div class="mobile-topbar-left">
@@ -143,16 +149,19 @@
                         />
                         <div class="overview-intro">
                             <div class="overview-badges">
-                                <span class="badge badge-accent mono">AI / ML Engineer in Training</span>
+                                <span class="badge badge-accent mono">
+                                    <span class="pulse-dot" aria-hidden="true"></span>
+                                    AI / ML Engineer in Training
+                                </span>
                                 <span class="badge mono">LPU · B.Tech CSE · CGPA 8.48</span>
                             </div>
-                            <h1 class="overview-title">Akshat Sahay</h1>
-                            <p class="overview-lead">
+                            <h1 class="overview-title hero-animate">Akshat Sahay</h1>
+                            <p class="overview-lead hero-animate-delay">
                                 Building machine learning pipelines, data-driven applications, and practical Python
                                 systems with Flask and Streamlit. Explore live repositories below to inspect architecture,
                                 workflows, and implementation details.
                             </p>
-                            <div class="overview-actions">
+                            <div class="overview-actions hero-animate-delay-2">
                                 <button type="button" class="btn btn-primary" data-jump="projects">
                                     Explore Projects
                                 </button>
@@ -163,6 +172,24 @@
                                     Contact
                                 </button>
                             </div>
+                        </div>
+
+                        <!-- Engineering Workshop Node Schematic -->
+                        <div class="hero-schematic" aria-hidden="true">
+                            <svg viewBox="0 0 220 180" class="schematic-svg">
+                                <line x1="40" y1="45" x2="115" y2="35" class="schematic-link" />
+                                <line x1="115" y1="35" x2="180" y2="80" class="schematic-link" />
+                                <line x1="40" y1="45" x2="70" y2="125" class="schematic-link" />
+                                <line x1="70" y1="125" x2="155" y2="140" class="schematic-link" />
+                                <line x1="115" y1="35" x2="155" y2="140" class="schematic-link" />
+                                <line x1="180" y1="80" x2="155" y2="140" class="schematic-link" />
+                                <circle cx="40" cy="45" r="5" class="schematic-node" />
+                                <circle cx="115" cy="35" r="6" class="schematic-node node-accent" />
+                                <circle cx="180" cy="80" r="5" class="schematic-node" />
+                                <circle cx="70" cy="125" r="5" class="schematic-node" />
+                                <circle cx="155" cy="140" r="6" class="schematic-node node-success" />
+                            </svg>
+                            <div class="schematic-caption mono">SYS // PIPELINE ACTIVE</div>
                         </div>
                     </div>
 
@@ -294,6 +321,21 @@
                     <div class="skeleton-card"></div>
                     <div class="skeleton-card"></div>
                     <div class="skeleton-card"></div>
+                </div>
+
+                <!-- Progressive Load & GitHub Link -->
+                <div class="projects-footer-actions" id="projects-footer-actions">
+                    <button type="button" class="btn btn-secondary mono hidden" id="projects-more-btn">
+                        View More Projects
+                    </button>
+                    <a
+                        href="https://github.com/{{ github_username }}?tab=repositories"
+                        target="_blank"
+                        rel="noreferrer"
+                        class="btn btn-ghost mono"
+                    >
+                        All Repositories on GitHub ↗
+                    </a>
                 </div>
             </section>
 
@@ -639,6 +681,47 @@
 
                     <!-- Tab 4: Repository & Simulation -->
                     <div class="pw-tab-panel" data-pw-panel="repository">
+                        <!-- Verified Live Demo Browser Preview -->
+                        <div id="pw-live-demo-box" class="surface-box pw-block hidden">
+                            <div class="box-header-row">
+                                <h3 class="box-title-sm mono">VERIFIED LIVE DEMO PREVIEW</h3>
+                                <a id="pw-demo-ext-link" href="#" target="_blank" rel="noreferrer" class="btn btn-secondary btn-sm mono">
+                                    Open externally ↗
+                                </a>
+                            </div>
+                            <div class="project-browser" id="pw-browser">
+                                <div class="browser-toolbar">
+                                    <span class="window-controls" aria-hidden="true">
+                                        <i></i><i></i><i></i>
+                                    </span>
+                                    <span class="browser-url mono" id="pw-browser-url"></span>
+                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-load-iframe-btn">
+                                        Load Preview
+                                    </button>
+                                </div>
+                                <div class="browser-viewport" id="pw-browser-viewport">
+                                    <div class="browser-placeholder mono" id="pw-browser-placeholder">
+                                        Click "Load Preview" to embed the live application, or open externally.
+                                    </div>
+                                    <iframe
+                                        id="pw-browser-iframe"
+                                        title="Live project preview"
+                                        class="hidden"
+                                        loading="lazy"
+                                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                                    ></iframe>
+                                    <div class="browser-fallback hidden" id="pw-browser-fallback">
+                                        <p class="mono text-muted">
+                                            This site blocks embedded previews via X-Frame-Options or CSP.
+                                        </p>
+                                        <a id="pw-browser-fallback-link" href="#" target="_blank" rel="noreferrer" class="btn btn-primary btn-sm mono">
+                                            Launch Live Site ↗
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div id="pw-simulation-box" class="surface-box pw-block hidden">
                             <div class="box-header-row">
                                 <h3 class="box-title-sm mono" id="pw-sim-title">INTERACTIVE WALKTHROUGH</h3>
