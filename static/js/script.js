@@ -1272,14 +1272,16 @@
   function buildCommandItems(filterText) {
     const q = (filterText || "").trim().toLowerCase();
     const baseItems = [
-      { label: "Go to Overview", type: "Section", action: () => scrollToSection("overview") },
+      { label: "Go to Overview / Control Deck", type: "Section", action: () => scrollToSection("overview") },
       { label: "Go to About & Skills", type: "Section", action: () => scrollToSection("about") },
-      { label: "Go to Projects Explorer", type: "Section", action: () => scrollToSection("projects") },
+      { label: "Go to Technology Relationship Map", type: "Section", action: () => scrollToSection("tech-map") },
+      { label: "Go to Projects Workbench", type: "Section", action: () => scrollToSection("projects") },
       { label: "Go to Certificates", type: "Section", action: () => scrollToSection("certificates") },
       { label: "Go to GitHub & LeetCode", type: "Section", action: () => scrollToSection("github-activity") },
-      { label: "Go to Education", type: "Section", action: () => scrollToSection("education") },
-      { label: "Go to Engineering Log", type: "Section", action: () => scrollToSection("engineering-log") },
-      { label: "Go to Contact", type: "Section", action: () => scrollToSection("contact") },
+      { label: "Go to Education & Evolution Timeline", type: "Section", action: () => scrollToSection("education") },
+      { label: "Go to Engineering Journal / Log", type: "Section", action: () => scrollToSection("engineering-log") },
+      { label: "Go to Contact Console", type: "Section", action: () => scrollToSection("contact") },
+      { label: "Open Command Centre (Admin)", type: "Admin", action: () => (window.location.href = "/admin") },
       {
         label: "Open GitHub Profile",
         type: "External",
@@ -1633,16 +1635,176 @@
     });
   }
 
+  /* =====================
+     9. Workshop 4.0 Intelligence Modules (Tech Map, Timeline, Journal, X-Ray Zoom)
+     ===================== */
+  async function loadTechnologyMap() {
+    const pillsEl = document.getElementById("tech-map-pills");
+    const projectsEl = document.getElementById("tech-map-projects");
+    if (!pillsEl || !projectsEl) return;
+
+    try {
+      const res = await fetch("/api/technologies");
+      if (!res.ok) throw new Error("Failed to fetch technology map");
+      const data = await res.json();
+      const techs = Array.isArray(data.technologies) ? data.technologies : [];
+
+      if (!techs.length) {
+        pillsEl.innerHTML = '<span class="mono text-muted">No verified technologies synced yet.</span>';
+        return;
+      }
+
+      pillsEl.innerHTML = "";
+      function selectTech(item, activeBtn) {
+        pillsEl.querySelectorAll(".filter-pill").forEach((b) => b.classList.remove("active"));
+        activeBtn.classList.add("active");
+        projectsEl.innerHTML = "";
+
+        (item.projects || []).forEach((p) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tech-proj-chip mono";
+          btn.innerHTML = `<span>${escapeHtml(p.name)}</span><span style="color:var(--accent);">★ ${p.stars || 0}</span><span style="color:var(--muted);">→</span>`;
+          btn.addEventListener("click", () => openProjectWorkspace(p.name));
+          projectsEl.appendChild(btn);
+        });
+      }
+
+      techs.slice(0, 14).forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "filter-pill mono";
+        btn.textContent = `${item.technology} (${item.project_count})`;
+        btn.title = item.evidence;
+        btn.addEventListener("click", () => selectTech(item, btn));
+        pillsEl.appendChild(btn);
+        if (idx === 0) selectTech(item, btn);
+      });
+    } catch (err) {
+      console.error(err);
+      pillsEl.innerHTML = '<span class="mono text-muted">Technology map unavailable.</span>';
+    }
+  }
+
+  function setupEvolutionTimeline() {
+    const filters = document.getElementById("timeline-filters");
+    const listEl = document.getElementById("evolution-timeline-list");
+    if (!filters || !listEl) return;
+
+    async function loadTimeline(category) {
+      try {
+        const url = category && category !== "all"
+          ? `/api/timeline?category=${encodeURIComponent(category)}`
+          : "/api/timeline";
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Failed timeline");
+        const events = await res.json();
+        if (!Array.isArray(events) || !events.length) {
+          listEl.innerHTML = '<div class="surface-box mono text-muted">No milestones in this category.</div>';
+          return;
+        }
+        listEl.innerHTML = events
+          .map(
+            (ev) => `
+            <div class="timeline-entry">
+              <div class="timeline-marker"></div>
+              <div class="surface-box timeline-body">
+                <div class="timeline-top">
+                  <h3>${escapeHtml(ev.title)}</h3>
+                  <span class="mono timeline-date">${escapeHtml(ev.date)} · ${escapeHtml(ev.category.toUpperCase())}</span>
+                </div>
+                <p class="timeline-org">${escapeHtml(ev.organization || "")}</p>
+                ${ev.detail ? `<p class="timeline-score mono">${escapeHtml(ev.detail)}</p>` : ""}
+                ${ev.url ? `<a href="${escapeHtml(ev.url)}" target="_blank" rel="noreferrer" class="mono text-accent" style="font-size:0.78rem;">Source Evidence ↗</a>` : ""}
+              </div>
+            </div>`
+          )
+          .join("");
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    filters.querySelectorAll("[data-tl-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filters.querySelectorAll("[data-tl-cat]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        loadTimeline(btn.getAttribute("data-tl-cat"));
+      });
+    });
+
+    loadTimeline("all");
+  }
+
+  async function loadEngineeringJournal() {
+    const listEl = document.getElementById("engineering-log-list");
+    if (!listEl) return;
+    try {
+      const res = await fetch("/api/journal");
+      if (!res.ok) return;
+      const entries = await res.json();
+      if (!Array.isArray(entries) || !entries.length) return;
+
+      listEl.innerHTML = entries
+        .map((entry, idx) => {
+          const originBadge = entry.origin === "auto_github" ? "AUTO // GITHUB" : "MANUAL";
+          const detailsHtml = Array.isArray(entry.details) && entry.details.length
+            ? `<ul class="log-details">${entry.details.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul>`
+            : "";
+          return `
+            <article class="log-entry-row">
+              <button type="button" class="log-entry-trigger" aria-expanded="${idx === 0 ? "true" : "false"}">
+                <div class="log-entry-head">
+                  <span class="log-id mono">${escapeHtml(String(entry.id || "").toUpperCase())}</span>
+                  <span class="log-date mono">${escapeHtml(entry.date || "")}</span>
+                  <span class="badge mono">${escapeHtml(entry.tag || "")}</span>
+                  <span class="badge mono">${originBadge}</span>
+                  <h3 class="log-title">${escapeHtml(entry.title || "")}</h3>
+                </div>
+                <span class="log-chevron mono">${idx === 0 ? "−" : "+"}</span>
+              </button>
+              <div class="log-entry-body ${idx === 0 ? "" : "hidden"}">
+                <p class="log-summary">${escapeHtml(entry.summary || "")}</p>
+                ${detailsHtml}
+              </div>
+            </article>`;
+        })
+        .join("");
+      setupEngineeringLog();
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function setupArchZoomControls() {
+    const svg = document.getElementById("pw-arch-svg");
+    const zoomIn = document.getElementById("pw-arch-zoom-in");
+    const zoomOut = document.getElementById("pw-arch-zoom-out");
+    const reset = document.getElementById("pw-arch-zoom-reset");
+    if (!svg) return;
+    let scale = 1;
+    function applyZoom() {
+      svg.style.transform = `scale(${scale.toFixed(2)})`;
+    }
+    if (zoomIn) zoomIn.addEventListener("click", () => { scale = Math.min(1.8, scale + 0.2); applyZoom(); });
+    if (zoomOut) zoomOut.addEventListener("click", () => { scale = Math.max(0.7, scale - 0.2); applyZoom(); });
+    if (reset) reset.addEventListener("click", () => { scale = 1; applyZoom(); });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     setupNavigation();
     setupHeroSchematic();
     setupEngineeringLog();
     setupExplorerControls();
     setupProjectWorkspace();
+    setupArchZoomControls();
     setupCommandPalette();
     setupContactForm();
     setupAIChatbot();
     loadProjects();
     loadGitStats();
+    loadTechnologyMap();
+    setupEvolutionTimeline();
+    loadEngineeringJournal();
   });
 })();

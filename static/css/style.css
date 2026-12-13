@@ -2859,3 +2859,52 @@ kbd {
         padding: 18px 14px 24px;
     }
 }
+
+
+/* =========================================
+   Workshop 4.0 — Focus Strip & Tech Map
+   ========================================= */
+
+.focus-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    font-size: 0.76rem;
+}
+
+.tech-map-projects {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.tech-proj-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.tech-proj-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.arch-diagram-wrap {
+    overflow: hidden;
+}
+
+.pw-arch-svg {
+    transition: transform 0.2s ease-out;
+    transform-origin: center center;
+}

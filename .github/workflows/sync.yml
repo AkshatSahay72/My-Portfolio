@@ -1,0 +1,17 @@
+name: Scheduled Portfolio Sync
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger authenticated portfolio cache refresh
+        if: ${{ secrets.PORTFOLIO_URL != '' && secrets.PORTFOLIO_ADMIN_TOKEN != '' }}
+        run: |
+          curl --fail --silent --show-error -X POST \
+            -H "X-Admin-Token: ${{ secrets.PORTFOLIO_ADMIN_TOKEN }}" \
+            "${{ secrets.PORTFOLIO_URL }}/api/admin/cache/refresh"

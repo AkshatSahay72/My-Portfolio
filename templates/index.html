@@ -130,6 +130,10 @@
                         <span>Email</span>
                         <span class="mono">↗</span>
                     </a>
+                    <a href="/admin" class="sidebar-ext-link">
+                        <span>Command Centre</span>
+                        <span class="mono">🔒</span>
+                    </a>
                 </div>
             </div>
         </aside>
@@ -153,18 +157,24 @@
                                     <div class="overview-badges">
                                         <span class="badge badge-accent mono">
                                             <span class="pulse-dot" aria-hidden="true"></span>
-                                            AI / ML Engineer in Training
+                                            {{ profile.title }}
                                         </span>
-                                        <span class="badge mono">LPU · B.Tech CSE · CGPA 8.48</span>
+                                        <span class="badge mono">{{ profile.university }} · CGPA {{ profile.cgpa }}</span>
                                     </div>
-                                    <h1 class="overview-title hero-animate">Akshat Sahay</h1>
+                                    <h1 class="overview-title hero-animate">{{ profile.name }}</h1>
                                 </div>
                             </div>
                             <p class="overview-lead hero-animate-delay">
-                                Designing machine learning pipelines, data-driven applications, and practical Python
-                                systems with Flask and Streamlit. Inspect live repositories below to explore
-                                architecture, workflows, and running deployments.
+                                {{ profile.intro }}
                             </p>
+                            {% if profile.current_focus %}
+                            <div class="focus-strip mono hero-animate-delay">
+                                <span class="text-muted">FOCUS:</span>
+                                {% for f in profile.current_focus %}
+                                <span class="badge">{{ f }}</span>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
                             <div class="overview-actions hero-animate-delay-2">
                                 <button type="button" class="btn btn-primary" data-jump="projects">
                                     Explore Projects
@@ -345,6 +355,36 @@
                         </div>
                     </div>
                 </div>
+                {% if experience %}
+                <div class="surface-box" style="margin-top: 20px;" id="experience">
+                    <div class="spec-label mono">VERIFIED EXPERIENCE</div>
+                    <div class="cert-ledger">
+                        {% for exp in experience %}
+                        <div class="cert-ledger-row">
+                            <div>
+                                <strong>{{ exp.title }}</strong> — {{ exp.company }}
+                                {% if exp.description %}<p class="text-muted" style="margin:4px 0 0;font-size:0.86rem;">{{ exp.description }}</p>{% endif %}
+                            </div>
+                            <span class="mono text-muted" style="font-size:0.76rem;">{{ exp.start_date or '' }} – {{ exp.end_date or 'Present' }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Interactive Technology Relationship Map -->
+                <div class="surface-box" style="margin-top: 20px;" id="tech-map">
+                    <div class="box-header-row">
+                        <div>
+                            <div class="spec-label mono" style="margin-bottom:4px;">TECHNOLOGY RELATIONSHIP MAP</div>
+                            <span class="text-muted" style="font-size:0.86rem;">Select a verified technology to highlight connected GitHub repositories.</span>
+                        </div>
+                    </div>
+                    <div id="tech-map-pills" class="language-pills">
+                        <span class="mono text-muted">Loading verified technology graph...</span>
+                    </div>
+                    <div id="tech-map-projects" class="tech-map-projects"></div>
+                </div>
             </section>
 
             <!-- 3. Projects Explorer (Engineering Workbench) -->
@@ -514,49 +554,40 @@
                 </div>
             </section>
 
-            <!-- 6. Education -->
+            <!-- 6. Education & Evolution Timeline -->
             <section id="education" class="workspace-section">
                 <div class="section-header">
                     <div>
-                        <div class="section-kicker mono">06 // EDUCATION</div>
-                        <h2 class="section-title">Academic Timeline</h2>
+                        <div class="section-kicker mono">06 // ENGINEERING EVOLUTION TIMELINE</div>
+                        <h2 class="section-title">Academic &amp; Engineering Milestones</h2>
+                    </div>
+                    <div class="language-pills" id="timeline-filters" style="margin-bottom:0;">
+                        <button type="button" class="filter-pill active mono" data-tl-cat="all">All</button>
+                        <button type="button" class="filter-pill mono" data-tl-cat="academic">Academic</button>
+                        <button type="button" class="filter-pill mono" data-tl-cat="projects">Projects</button>
+                        <button type="button" class="filter-pill mono" data-tl-cat="career">Career</button>
+                        <button type="button" class="filter-pill mono" data-tl-cat="certifications">Certifications</button>
                     </div>
                 </div>
 
-                <div class="timeline">
+                <div class="timeline" id="evolution-timeline-list">
+                    {% for edu in education %}
                     <div class="timeline-entry">
                         <div class="timeline-marker"></div>
                         <div class="surface-box timeline-body">
                             <div class="timeline-top">
-                                <h3>B.Tech — Computer Science and Engineering</h3>
-                                <span class="mono timeline-date">2023 – Present</span>
+                                <h3>{{ edu.degree }}</h3>
+                                <span class="mono timeline-date">{{ edu.period or 'Completed' }}</span>
                             </div>
-                            <p class="timeline-org">Lovely Professional University</p>
-                            <p class="timeline-score mono">CGPA: 8.48</p>
+                            <p class="timeline-org">{{ edu.university }}</p>
+                            {% if edu.cgpa is defined and edu.cgpa is not none %}
+                            <p class="timeline-score mono">CGPA: {{ edu.cgpa }}</p>
+                            {% elif edu.score %}
+                            <p class="timeline-score mono">{{ edu.score }}</p>
+                            {% endif %}
                         </div>
                     </div>
-                    <div class="timeline-entry">
-                        <div class="timeline-marker"></div>
-                        <div class="surface-box timeline-body">
-                            <div class="timeline-top">
-                                <h3>Intermediate (Class XII)</h3>
-                                <span class="mono timeline-date">Completed</span>
-                            </div>
-                            <p class="timeline-org">Jay Ambe International School</p>
-                            <p class="timeline-score mono">Percentage: 72%</p>
-                        </div>
-                    </div>
-                    <div class="timeline-entry">
-                        <div class="timeline-marker"></div>
-                        <div class="surface-box timeline-body">
-                            <div class="timeline-top">
-                                <h3>Matriculation (Class X)</h3>
-                                <span class="mono timeline-date">Completed</span>
-                            </div>
-                            <p class="timeline-org">Chandresh Lodha Memorial School</p>
-                            <p class="timeline-score mono">Percentage: 78%</p>
-                        </div>
-                    </div>
+                    {% endfor %}
                 </div>
             </section>
 
@@ -772,8 +803,12 @@
 
                         <div class="surface-box pw-block" id="pw-arch-block">
                             <div class="box-header-row">
-                                <h3 class="box-title-sm mono">ARCHITECTURE EXPLORER</h3>
-                                <span class="mono text-muted">Select a node to inspect</span>
+                                <h3 class="box-title-sm mono">PROJECT X-RAY // ARCHITECTURE EXPLORER</h3>
+                                <div style="display:flex;align-items:center;gap:6px;">
+                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-in" title="Zoom in">+</button>
+                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-out" title="Zoom out">−</button>
+                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-reset" title="Reset view">Reset</button>
+                                </div>
                             </div>
                             <div id="pw-arch-diagram-wrap" class="arch-diagram-wrap hidden">
                                 <svg id="pw-arch-svg" viewBox="0 0 640 220" class="pw-arch-svg" role="img" aria-label="Project architecture diagram"></svg>

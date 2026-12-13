@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Command Centre — Akshat Sahay Workshop</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+    <main style="max-width: 980px; margin: 40px auto; padding: 0 20px;">
+        <div class="section-header">
+            <div>
+                <div class="section-kicker mono">PRIVATE // COMMAND CENTRE</div>
+                <h1 class="section-title">Workshop 4.0 Automation Console</h1>
+            </div>
+            <div style="display:flex;gap:8px;">
+                <a href="/" class="btn btn-ghost btn-sm mono">← Back to Portfolio</a>
+                {% if authenticated %}
+                <form method="post" action="/admin/logout" style="margin:0;">
+                    <button type="submit" class="btn btn-secondary btn-sm mono">Logout</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if not authenticated %}
+        <div class="surface-box" style="max-width: 440px;">
+            <h2 class="box-title mono" style="font-size:0.9rem;">AUTHENTICATION REQUIRED</h2>
+            {% if not configured %}
+            <p class="text-muted">PORTFOLIO_ADMIN_TOKEN is not configured on the server.</p>
+            {% endif %}
+            {% if error %}
+            <p style="color:var(--danger);font-size:0.86rem;">{{ error }}</p>
+            {% endif %}
+            <form method="post" action="/admin" class="contact-form">
+                <div class="form-field">
+                    <label for="token" class="mono">ADMIN TOKEN</label>
+                    <input id="token" name="token" type="password" required placeholder="Enter PORTFOLIO_ADMIN_TOKEN" />
+                </div>
+                <button type="submit" class="btn btn-primary mono">Unlock Console</button>
+            </form>
+        </div>
+        {% else %}
+        <!-- Sync Status Table -->
+        <section class="surface-box" style="margin-bottom: 20px;">
+            <div class="box-header-row">
+                <h2 class="box-title-sm mono">SOURCE SYNCHRONIZATION STATUS</h2>
+                <button type="button" class="btn btn-primary btn-sm mono" id="admin-refresh-all">↻ Refresh All Caches</button>
+            </div>
+            <div class="spec-table">
+                {% for name, info in (sync_status.sources or {}).items() %}
+                <div class="spec-row">
+                    <div class="spec-key mono">{{ name | upper }}</div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                        <div class="mono" style="font-size:0.78rem;">
+                            <span class="badge">{{ info.status }}</span>
+                            <span class="text-muted" style="margin-left:8px;">
+                                Last OK: {{ info.last_successful_sync or 'Never' }}
+                            </span>
+                            {% if info.last_error %}
+                            <span style="color:var(--danger);margin-left:8px;">{{ info.last_error }}</span>
+                            {% endif %}
+                        </div>
+                        {% if name in ['github', 'google_docs', 'google_drive'] %}
+                        <button type="button" class="btn btn-secondary btn-sm mono admin-sync-btn" data-source="{{ name }}">
+                            Sync {{ name }}
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <p id="admin-sync-msg" class="mono text-muted" style="margin:10px 0 0;font-size:0.78rem;"></p>
+        </section>
+
+        <!-- LinkedIn Export Importer -->
+        <section class="surface-box" style="margin-bottom: 20px;">
+            <h2 class="box-title-sm mono" style="margin-bottom:12px;">LINKEDIN DATA EXPORT IMPORTER (CSV)</h2>
+            <form id="linkedin-import-form" class="contact-form" enctype="multipart/form-data">
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label for="li-dataset" class="mono">DATASET TYPE</label>
+                        <select id="li-dataset" name="dataset_type" class="explorer-select mono">
+                            <option value="positions">Positions (Experience)</option>
+                            <option value="education">Education</option>
+                            <option value="skills">Skills</option>
+                            <option value="certifications">Certifications</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="li-file" class="mono">CSV FILE (MAX 2 MB)</label>
+                        <input id="li-file" name="file" type="file" accept=".csv" required />
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-secondary btn-sm mono">Import Export CSV</button>
+                    <span id="li-import-status" class="mono text-muted" style="font-size:0.78rem;"></span>
+                </div>
+            </form>
+        </section>
+
+        <!-- Review Queue -->
+        <section class="surface-box">
+            <h2 class="box-title-sm mono" style="margin-bottom:12px;">IMPORT REVIEW QUEUE ({{ review_items | length }})</h2>
+            {% if review_items %}
+            <div class="cert-ledger">
+                {% for item in review_items %}
+                <div class="cert-ledger-row" data-review-id="{{ item.id }}">
+                    <div>
+                        <div class="mono" style="font-size:0.74rem;color:var(--accent);">
+                            {{ item.id }} · {{ item.source }} · {{ item.category }} · {{ item.status }}
+                        </div>
+                        <div style="font-size:0.86rem;margin-top:4px;">{{ item.reason }}</div>
+                    </div>
+                    {% if item.status == 'pending' %}
+                    <div style="display:flex;gap:8px;">
+                        <button type="button" class="btn btn-primary btn-sm mono review-btn" data-id="{{ item.id }}" data-decision="approved">Approve</button>
+                        <button type="button" class="btn btn-ghost btn-sm mono review-btn" data-id="{{ item.id }}" data-decision="rejected">Reject</button>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="mono text-muted" style="margin:0;">No items in review queue.</p>
+            {% endif %}
+        </section>
+
+        <script>
+            const CSRF_TOKEN = {{ csrf_token | tojson }};
+            const syncMsg = document.getElementById("admin-sync-msg");
+
+            document.querySelectorAll(".admin-sync-btn").forEach((btn) => {
+                btn.addEventListener("click", async () => {
+                    const src = btn.getAttribute("data-source");
+                    syncMsg.textContent = `Syncing ${src}...`;
+                    const res = await fetch(`/api/admin/sync/${src}`, {
+                        method: "POST",
+                        headers: { "X-CSRF-Token": CSRF_TOKEN }
+                    });
+                    const data = await res.json();
+                    syncMsg.textContent = JSON.stringify(data);
+                });
+            });
+
+            document.getElementById("admin-refresh-all")?.addEventListener("click", async () => {
+                syncMsg.textContent = "Refreshing all caches...";
+                const res = await fetch("/api/admin/cache/refresh", {
+                    method: "POST",
+                    headers: { "X-CSRF-Token": CSRF_TOKEN }
+                });
+                const data = await res.json();
+                syncMsg.textContent = JSON.stringify(data);
+            });
+
+            document.querySelectorAll(".review-btn").forEach((btn) => {
+                btn.addEventListener("click", async () => {
+                    const id = btn.getAttribute("data-id");
+                    const decision = btn.getAttribute("data-decision");
+                    const res = await fetch(`/api/admin/review/${id}`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRF-Token": CSRF_TOKEN
+                        },
+                        body: JSON.stringify({ decision })
+                    });
+                    if (res.ok) location.reload();
+                });
+            });
+
+            document.getElementById("linkedin-import-form")?.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const status = document.getElementById("li-import-status");
+                const formData = new FormData(e.target);
+                status.textContent = "Importing...";
+                const res = await fetch("/api/admin/linkedin-import", {
+                    method: "POST",
+                    headers: { "X-CSRF-Token": CSRF_TOKEN },
+                    body: formData
+                });
+                const data = await res.json();
+                status.textContent = data.ok
+                    ? `Imported ${data.accepted_count} records (${data.review_queued_count} queued for review).`
+                    : (data.error || "Import failed");
+            });
+        </script>
+        {% endif %}
+    </main>
+</body>
+</html>
