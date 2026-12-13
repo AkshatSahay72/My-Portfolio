@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Akshat Sahay — Engineering Workspace</title>
+    <title>{{ profile.name }} — The Mind Behind The Machines</title>
 
-    <!-- Fonts: Manrope + IBM Plex Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,471 +14,329 @@
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
-<body>
-    <!-- Subtle Workshop Ambient Background -->
+<body class="editorial-body">
+    <!-- Subtle Blueprint Background -->
     <div class="workshop-bg" aria-hidden="true">
         <div class="workshop-grid"></div>
         <div class="workshop-ambient-glow"></div>
     </div>
 
-    <!-- Mobile / Tablet Compact Top Bar -->
-    <header class="mobile-topbar" id="mobile-topbar">
-        <div class="mobile-topbar-left">
-            <button
-                type="button"
-                class="icon-btn"
-                id="sidebar-toggle-btn"
-                aria-label="Toggle navigation menu"
-                aria-expanded="false"
-            >
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="3" y1="6" x2="21" y2="6"></line>
-                    <line x1="3" y1="12" x2="21" y2="12"></line>
-                    <line x1="3" y1="18" x2="21" y2="18"></line>
-                </svg>
-            </button>
-            <span class="workspace-brand mono">akshat.sahay</span>
-        </div>
-        <button type="button" class="cmd-trigger-compact mono" id="mobile-cmd-btn" aria-label="Open command palette">
-            <span>Search / Jump</span>
-            <kbd>Ctrl+K</kbd>
-        </button>
-    </header>
+    <!-- Clean Top / Floating Editorial Navigation -->
+    <header class="editorial-nav" id="editorial-nav">
+        <div class="editorial-nav-inner">
+            <a href="#home" class="editorial-brand">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span>{{ profile.name }}</span>
+            </a>
 
-    <!-- Sidebar Backdrop (Mobile/Tablet) -->
-    <div class="sidebar-backdrop hidden" id="sidebar-backdrop"></div>
-
-    <div class="workspace-shell">
-        <!-- Slim Left Sidebar -->
-        <aside class="workspace-sidebar" id="workspace-sidebar" aria-label="Workspace navigation">
-            <div class="sidebar-header">
-                <div class="sidebar-identity">
-                    <span class="status-dot" title="Workspace online"></span>
-                    <div>
-                        <div class="sidebar-name">Akshat Sahay</div>
-                        <div class="sidebar-meta mono">AI/ML · B.Tech CSE</div>
-                    </div>
-                </div>
-                <button
-                    type="button"
-                    class="icon-btn sidebar-close-btn"
-                    id="sidebar-close-btn"
-                    aria-label="Close navigation menu"
-                >
-                    &times;
-                </button>
-            </div>
-
-            <button type="button" class="cmd-trigger-btn" id="sidebar-cmd-btn">
-                <span class="cmd-trigger-label">Command Palette</span>
-                <kbd class="mono">Ctrl+K</kbd>
-            </button>
-
-            <nav class="sidebar-nav">
-                <div class="nav-group-label mono">WORKSPACE</div>
-                <button type="button" class="nav-item active" data-target="overview">
-                    <span class="nav-index mono">01</span>
-                    <span>Overview</span>
-                </button>
-                <button type="button" class="nav-item" data-target="about">
-                    <span class="nav-index mono">02</span>
-                    <span>About &amp; Skills</span>
-                </button>
-                <button type="button" class="nav-item" data-target="projects">
-                    <span class="nav-index mono">03</span>
-                    <span>Projects</span>
-                </button>
-                <button type="button" class="nav-item" data-target="certificates">
-                    <span class="nav-index mono">04</span>
-                    <span>Certificates</span>
-                </button>
-                <button type="button" class="nav-item" data-target="github-activity">
-                    <span class="nav-index mono">05</span>
-                    <span>GitHub &amp; LeetCode</span>
-                </button>
-                <button type="button" class="nav-item" data-target="education">
-                    <span class="nav-index mono">06</span>
-                    <span>Education</span>
-                </button>
-                <button type="button" class="nav-item" data-target="engineering-log">
-                    <span class="nav-index mono">07</span>
-                    <span>Engineering Log</span>
-                </button>
-                <button type="button" class="nav-item" data-target="contact">
-                    <span class="nav-index mono">08</span>
-                    <span>Contact</span>
-                </button>
+            <nav class="editorial-links" aria-label="Primary navigation">
+                <button type="button" class="ed-nav-btn active" data-target="home">Home</button>
+                <button type="button" class="ed-nav-btn" data-target="about">About</button>
+                <button type="button" class="ed-nav-btn" data-target="projects">Projects</button>
+                <button type="button" class="ed-nav-btn" data-target="experiments">Experiments</button>
+                <button type="button" class="ed-nav-btn" data-target="journey">Journey</button>
+                <button type="button" class="ed-nav-btn" data-target="contact">Contact</button>
             </nav>
 
-            <div class="sidebar-footer">
-                <div class="nav-group-label mono">LINKS</div>
-                <div class="sidebar-links">
-                    <a href="https://github.com/{{ github_username }}" target="_blank" rel="noreferrer" class="sidebar-ext-link">
-                        <span>GitHub</span>
-                        <span class="mono">↗</span>
-                    </a>
-                    <a href="https://www.linkedin.com/in/akshatsahay72/" target="_blank" rel="noreferrer" class="sidebar-ext-link">
-                        <span>LinkedIn</span>
-                        <span class="mono">↗</span>
-                    </a>
-                    <a href="https://leetcode.com/u/akshatsahay19/" target="_blank" rel="noreferrer" class="sidebar-ext-link">
-                        <span>LeetCode</span>
-                        <span class="mono">↗</span>
-                    </a>
-                    <a href="mailto:akshatsahay19@gmail.com" class="sidebar-ext-link">
-                        <span>Email</span>
-                        <span class="mono">↗</span>
-                    </a>
-                    <a href="/admin" class="sidebar-ext-link">
-                        <span>Command Centre</span>
-                        <span class="mono">🔒</span>
-                    </a>
-                </div>
+            <div class="editorial-nav-actions">
+                <button type="button" class="cmd-trigger-compact mono" id="nav-cmd-btn" aria-label="Open command palette">
+                    <span>Jump</span>
+                    <kbd>Ctrl+K</kbd>
+                </button>
+                <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Open menu">
+                    ☰
+                </button>
             </div>
-        </aside>
+        </div>
+    </header>
 
-        <!-- Main Workspace Content -->
-        <main class="workspace-main" id="workspace-main">
-            <!-- 1. Overview -->
-            <section id="overview" class="workspace-section">
-                <div class="section-kicker mono">01 // OVERVIEW</div>
-                <div class="overview-panel">
-                    <div class="hero-grid-layout">
-                        <div class="hero-left">
-                            <div class="overview-profile-head">
-                                <img
-                                    src="{{ url_for('static', filename=profile_image) }}"
-                                    alt="Profile picture of Akshat Sahay"
-                                    class="profile-avatar"
-                                    onerror="this.classList.add('hidden')"
-                                />
-                                <div>
-                                    <div class="overview-badges">
-                                        <span class="badge badge-accent mono">
-                                            <span class="pulse-dot" aria-hidden="true"></span>
-                                            {{ profile.title }}
-                                        </span>
-                                        <span class="badge mono">{{ profile.university }} · CGPA {{ profile.cgpa }}</span>
-                                    </div>
-                                    <h1 class="overview-title hero-animate">{{ profile.name }}</h1>
-                                </div>
-                            </div>
-                            <p class="overview-lead hero-animate-delay">
-                                {{ profile.intro }}
-                            </p>
-                            {% if profile.current_focus %}
-                            <div class="focus-strip mono hero-animate-delay">
-                                <span class="text-muted">FOCUS:</span>
-                                {% for f in profile.current_focus %}
-                                <span class="badge">{{ f }}</span>
-                                {% endfor %}
-                            </div>
-                            {% endif %}
-                            <div class="overview-actions hero-animate-delay-2">
-                                <button type="button" class="btn btn-primary" data-jump="projects">
-                                    Explore Projects
-                                </button>
-                                <button type="button" class="btn btn-secondary" id="overview-cmd-btn">
-                                    Command Palette <kbd class="mono">Ctrl+K</kbd>
-                                </button>
-                                <button type="button" class="btn btn-ghost" data-jump="contact">
-                                    Contact
-                                </button>
-                            </div>
-                        </div>
+    <!-- Mobile Slide-Out Menu -->
+    <div class="mobile-drawer hidden" id="mobile-drawer">
+        <div class="mobile-drawer-head">
+            <span class="mono">{{ profile.name }}</span>
+            <button type="button" class="icon-btn" id="mobile-drawer-close" aria-label="Close menu">&times;</button>
+        </div>
+        <div class="mobile-drawer-links">
+            <button type="button" class="ed-nav-btn" data-target="home">Home</button>
+            <button type="button" class="ed-nav-btn" data-target="about">About &amp; Philosophy</button>
+            <button type="button" class="ed-nav-btn" data-target="projects">Projects</button>
+            <button type="button" class="ed-nav-btn" data-target="experiments">Experiments</button>
+            <button type="button" class="ed-nav-btn" data-target="journey">Journey &amp; Journal</button>
+            <button type="button" class="ed-nav-btn" data-target="contact">Contact</button>
+        </div>
+    </div>
 
-                        <!-- Interactive Engineering Visualization -->
-                        <div class="hero-schematic" id="hero-schematic">
-                            <div class="schematic-topbar mono">
-                                <span>WORKSHOP // ARCHITECTURE SCHEMATIC</span>
-                                <span class="schematic-mode-tag">INTERACTIVE DEMO</span>
-                            </div>
-                            <div class="schematic-stage" id="schematic-stage">
-                                <div class="schematic-scanline" aria-hidden="true"></div>
-                                <svg viewBox="0 0 320 220" class="schematic-svg" role="img" aria-label="Interactive engineering pipeline visualization">
-                                    <defs>
-                                        <path id="edge-gh-ast" d="M 52 54 L 154 44" />
-                                        <path id="edge-ast-llm" d="M 154 44 L 264 78" />
-                                        <path id="edge-gh-cache" d="M 52 54 L 84 156" />
-                                        <path id="edge-cache-ui" d="M 84 156 L 218 164" />
-                                        <path id="edge-ast-ui" d="M 154 44 L 218 164" />
-                                        <path id="edge-llm-ui" d="M 264 78 L 218 164" />
-                                    </defs>
-
-                                    <!-- Rotating Calibration Reticle -->
-                                    <circle cx="154" cy="108" r="76" class="schematic-reticle" />
-                                    <circle cx="154" cy="108" r="52" class="schematic-reticle inner" />
-
-                                    <!-- Connection Paths -->
-                                    <use href="#edge-gh-ast" class="schematic-link" data-nodes="gh,ast" />
-                                    <use href="#edge-ast-llm" class="schematic-link" data-nodes="ast,llm" />
-                                    <use href="#edge-gh-cache" class="schematic-link" data-nodes="gh,cache" />
-                                    <use href="#edge-cache-ui" class="schematic-link" data-nodes="cache,ui" />
-                                    <use href="#edge-ast-ui" class="schematic-link" data-nodes="ast,ui" />
-                                    <use href="#edge-llm-ui" class="schematic-link" data-nodes="llm,ui" />
-
-                                    <!-- Moving Data Packets -->
-                                    <circle r="3" class="data-packet">
-                                        <animateMotion dur="3.4s" repeatCount="indefinite">
-                                            <mpath href="#edge-gh-ast" />
-                                        </animateMotion>
-                                    </circle>
-                                    <circle r="3" class="data-packet">
-                                        <animateMotion dur="3.4s" begin="1.1s" repeatCount="indefinite">
-                                            <mpath href="#edge-ast-llm" />
-                                        </animateMotion>
-                                    </circle>
-                                    <circle r="3" class="data-packet packet-success">
-                                        <animateMotion dur="4.2s" begin="0.6s" repeatCount="indefinite">
-                                            <mpath href="#edge-llm-ui" />
-                                        </animateMotion>
-                                    </circle>
-                                    <circle r="2.5" class="data-packet">
-                                        <animateMotion dur="4.6s" begin="1.8s" repeatCount="indefinite">
-                                            <mpath href="#edge-cache-ui" />
-                                        </animateMotion>
-                                    </circle>
-
-                                    <!-- Interactive Nodes -->
-                                    <g class="schematic-node-group" data-id="gh" data-title="GitHub REST API" data-detail="Curates starred, documented repositories and fetches live metadata + file trees.">
-                                        <circle cx="52" cy="54" r="8" class="schematic-node" />
-                                        <text x="52" y="37" text-anchor="middle" class="schematic-label">GITHUB</text>
-                                    </g>
-                                    <g class="schematic-node-group active" data-id="ast" data-title="README &amp; Tree Parser" data-detail="Decodes README documentation, extracts verified demo URLs, and hashes content.">
-                                        <circle cx="154" cy="44" r="9" class="schematic-node node-accent" />
-                                        <text x="154" y="26" text-anchor="middle" class="schematic-label">PARSER</text>
-                                    </g>
-                                    <g class="schematic-node-group" data-id="llm" data-title="Groq LLM Engine" data-detail="Interprets repository docs into validated JSON schemas for architecture &amp; workflow.">
-                                        <circle cx="264" cy="78" r="8" class="schematic-node" />
-                                        <text x="264" y="61" text-anchor="middle" class="schematic-label">GROQ AI</text>
-                                    </g>
-                                    <g class="schematic-node-group" data-id="cache" data-title="SHA-256 Hash Cache" data-detail="Prevents redundant AI calls by serving cached analyses until README or repo updates.">
-                                        <circle cx="84" cy="156" r="8" class="schematic-node" />
-                                        <text x="84" y="180" text-anchor="middle" class="schematic-label">CACHE</text>
-                                    </g>
-                                    <g class="schematic-node-group" data-id="ui" data-title="Workspace &amp; Browsers" data-detail="Renders interactive architecture diagrams, workflow stages, and live iframe previews.">
-                                        <circle cx="218" cy="164" r="9" class="schematic-node node-success" />
-                                        <text x="218" y="188" text-anchor="middle" class="schematic-label">WORKSPACE</text>
-                                    </g>
-                                </svg>
-                            </div>
-                            <div class="schematic-inspector" id="schematic-inspector">
-                                <div class="schematic-caption mono" id="schematic-readout">README &amp; Tree Parser</div>
-                                <div class="schematic-detail" id="schematic-detail">
-                                    Decodes README documentation, extracts verified demo URLs, and hashes content.
-                                </div>
-                            </div>
-                        </div>
+    <main class="editorial-main" id="workspace-main">
+        <!-- 1. HERO: Personal Identity & Interactive Schematic -->
+        <section id="home" class="ed-section ed-hero in-view">
+            <div class="hero-editorial-grid">
+                <div class="hero-editorial-copy">
+                    <div class="hero-kicker mono">
+                        {{ profile.title }} · {{ profile.university }}
                     </div>
-
-                    <div class="overview-telemetry" id="system-monitor">
-                        <div class="telemetry-item">
-                            <span class="telemetry-label mono">ELIGIBLE REPOS</span>
-                            <span class="telemetry-value mono" id="overview-repo-count">Syncing...</span>
-                        </div>
-                        <div class="telemetry-item">
-                            <span class="telemetry-label mono">VERIFIED DEMOS</span>
-                            <span class="telemetry-value mono" id="overview-demo-count">--</span>
-                        </div>
-                        <div class="telemetry-item">
-                            <span class="telemetry-label mono">LAST GITHUB SYNC</span>
-                            <span class="telemetry-value mono" id="overview-last-sync">--</span>
-                        </div>
-                        <div class="telemetry-item">
-                            <span class="telemetry-label mono">API CONNECTION</span>
-                            <span class="telemetry-value mono" id="overview-api-state">CONNECTING</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- 2. About & Skills (Specification Sheet Layout) -->
-            <section id="about" class="workspace-section">
-                <div class="section-header">
-                    <div>
-                        <div class="section-kicker mono">02 // SPECIFICATION SHEET</div>
-                        <h2 class="section-title">About &amp; Technical Stack</h2>
-                    </div>
-                </div>
-
-                <div class="about-spec-layout">
-                    <div class="spec-narrative">
-                        <div class="spec-label mono">ENGINEER PROFILE</div>
-                        <p>
-                            AI/ML engineer in training with hands-on experience in machine learning projects, data
-                            analysis, and building ML applications using Python. Currently pursuing a B.Tech in Computer
-                            Science and Engineering at Lovely Professional University (CGPA 8.48).
-                        </p>
-                        <p>
-                            Focused on data preprocessing, exploratory data analysis, supervised model training, and
-                            deploying end-to-end systems with Flask and Streamlit.
-                        </p>
-                    </div>
-
-                    <div class="spec-table" role="region" aria-label="Technical skills matrix">
-                        <div class="spec-row">
-                            <div class="spec-key mono">LANGUAGES</div>
-                            <div class="spec-val">
-                                <span class="spec-chip">Python</span>
-                                <span class="spec-chip">C++</span>
-                                <span class="spec-chip">Java</span>
-                            </div>
-                        </div>
-                        <div class="spec-row">
-                            <div class="spec-key mono">ML &amp; DATA</div>
-                            <div class="spec-val">
-                                <span class="spec-chip">Data Cleaning</span>
-                                <span class="spec-chip">Exploratory Data Analysis</span>
-                                <span class="spec-chip">Basic Statistics</span>
-                                <span class="spec-chip">Supervised Learning</span>
-                            </div>
-                        </div>
-                        <div class="spec-row">
-                            <div class="spec-key mono">INFRA &amp; TOOLS</div>
-                            <div class="spec-val">
-                                <span class="spec-chip">Git &amp; GitHub</span>
-                                <span class="spec-chip">MySQL</span>
-                                <span class="spec-chip">Jupyter Notebook</span>
-                                <span class="spec-chip">Streamlit &amp; Flask</span>
-                                <span class="spec-chip">Power BI &amp; Excel</span>
-                                <span class="spec-chip">Docker (Basic)</span>
-                            </div>
-                        </div>
-                        <div class="spec-row">
-                            <div class="spec-key mono">CS CORE</div>
-                            <div class="spec-val">
-                                <span class="spec-chip">Data Structures &amp; Algorithms</span>
-                                <span class="spec-chip">Object-Oriented Programming</span>
-                                <span class="spec-chip">DBMS Basics</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                {% if experience %}
-                <div class="surface-box" style="margin-top: 20px;" id="experience">
-                    <div class="spec-label mono">VERIFIED EXPERIENCE</div>
-                    <div class="cert-ledger">
-                        {% for exp in experience %}
-                        <div class="cert-ledger-row">
-                            <div>
-                                <strong>{{ exp.title }}</strong> — {{ exp.company }}
-                                {% if exp.description %}<p class="text-muted" style="margin:4px 0 0;font-size:0.86rem;">{{ exp.description }}</p>{% endif %}
-                            </div>
-                            <span class="mono text-muted" style="font-size:0.76rem;">{{ exp.start_date or '' }} – {{ exp.end_date or 'Present' }}</span>
-                        </div>
+                    <h1 class="hero-headline hero-animate">
+                        {{ profile.headline or "Building systems. Understanding how they think." }}
+                    </h1>
+                    <p class="hero-subcopy hero-animate-delay">
+                        {{ profile.intro }}
+                    </p>
+                    {% if profile.current_focus %}
+                    <div class="focus-strip mono hero-animate-delay">
+                        {% for f in profile.current_focus %}
+                        <span class="badge">{{ f }}</span>
                         {% endfor %}
                     </div>
-                </div>
-                {% endif %}
-
-                <!-- Interactive Technology Relationship Map -->
-                <div class="surface-box" style="margin-top: 20px;" id="tech-map">
-                    <div class="box-header-row">
-                        <div>
-                            <div class="spec-label mono" style="margin-bottom:4px;">TECHNOLOGY RELATIONSHIP MAP</div>
-                            <span class="text-muted" style="font-size:0.86rem;">Select a verified technology to highlight connected GitHub repositories.</span>
-                        </div>
-                    </div>
-                    <div id="tech-map-pills" class="language-pills">
-                        <span class="mono text-muted">Loading verified technology graph...</span>
-                    </div>
-                    <div id="tech-map-projects" class="tech-map-projects"></div>
-                </div>
-            </section>
-
-            <!-- 3. Projects Explorer (Engineering Workbench) -->
-            <section id="projects" class="workspace-section workbench-section">
-                <div class="workbench-backdrop" aria-hidden="true">
-                    <div class="workbench-scanline"></div>
-                </div>
-                <div class="section-header">
-                    <div>
-                        <div class="section-kicker mono">
-                            <span class="pulse-dot" aria-hidden="true"></span>
-                            03 // INSPECTION WORKBENCH
-                        </div>
-                        <h2 class="section-title">Dynamic Repository Workbench</h2>
-                        <p class="section-subtitle">
-                            Equipment inspection bay for curated, starred, and documented repositories. Select any
-                            module to launch its interactive workspace.
-                        </p>
-                    </div>
-                    <div class="workbench-status-group">
-                        <span class="mono workbench-count-badge" id="workbench-result-count">0 ACTIVE</span>
-                        <button type="button" class="btn btn-ghost mono" id="refresh-projects-btn" title="Refresh GitHub repositories">
-                            ↻ Sync GitHub
+                    {% endif %}
+                    <div class="overview-actions hero-animate-delay-2">
+                        <button type="button" class="btn btn-primary" data-jump="projects">
+                            Explore Case Studies
+                        </button>
+                        <button type="button" class="btn btn-secondary" data-jump="about">
+                            Read My Story
+                        </button>
+                        <button type="button" class="btn btn-ghost" data-jump="contact">
+                            Get in Touch
                         </button>
                     </div>
                 </div>
 
-                <!-- Command Console Search & Filters -->
-                <div class="explorer-toolbar command-console">
-                    <div class="explorer-search-wrap">
-                        <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                        <input
-                            type="search"
-                            id="project-search-input"
-                            class="explorer-input"
-                            placeholder="Filter workbench by repository, stack, or topic..."
-                            autocomplete="off"
+                <!-- Portrait + Interactive Schematic Halo -->
+                <div class="hero-portrait-stage" id="hero-schematic">
+                    <svg viewBox="0 0 360 360" class="portrait-schematic-svg" aria-hidden="true">
+                        <defs>
+                            <path id="orbit-path-1" d="M 48 92 Q 180 18 312 92" />
+                            <path id="orbit-path-2" d="M 312 268 Q 180 342 48 268" />
+                        </defs>
+                        <circle cx="180" cy="180" r="152" class="schematic-reticle" />
+                        <circle cx="180" cy="180" r="128" class="schematic-reticle inner" />
+                        <use href="#orbit-path-1" class="schematic-link" data-nodes="gh,ast" />
+                        <use href="#orbit-path-2" class="schematic-link" data-nodes="llm,ui" />
+                        <circle r="3" class="data-packet">
+                            <animateMotion dur="4.2s" repeatCount="indefinite"><mpath href="#orbit-path-1" /></animateMotion>
+                        </circle>
+                        <circle r="3" class="data-packet packet-success">
+                            <animateMotion dur="4.8s" begin="1s" repeatCount="indefinite"><mpath href="#orbit-path-2" /></animateMotion>
+                        </circle>
+                    </svg>
+                    <div class="portrait-frame">
+                        <img
+                            src="{{ url_for('static', filename=profile_image) }}"
+                            alt="Portrait of {{ profile.name }}"
+                            class="editorial-portrait"
+                            onerror="this.classList.add('hidden')"
                         />
                     </div>
-                    <div class="explorer-filters">
-                        <select id="project-topic-select" class="explorer-select mono" aria-label="Filter by topic">
-                            <option value="all">All Topics</option>
-                        </select>
-                        <select id="project-sort-select" class="explorer-select mono" aria-label="Sort repositories">
-                            <option value="updated">Sort: Recently Updated</option>
-                            <option value="stars">Sort: Most Stars</option>
-                        </select>
-                        <div class="view-toggle" role="group" aria-label="Project layout view">
-                            <button type="button" class="view-btn active mono" data-view="grid" title="Grid view">GRID</button>
-                            <button type="button" class="view-btn mono" data-view="list" title="Compact spec list">LIST</button>
+                    <div class="portrait-caption mono">
+                        <span>{{ profile.name }}</span>
+                        <span class="text-accent">CGPA {{ profile.cgpa }} · {{ profile.batch }}</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. ABOUT & ENGINEERING PHILOSOPHY -->
+        <section id="about" class="ed-section">
+            <div class="ed-section-head">
+                <span class="mono text-accent">ABOUT &amp; MINDSET</span>
+                <h2>How I Think &amp; Build</h2>
+            </div>
+
+            <div class="about-editorial-grid">
+                <div class="about-narrative-col">
+                    <p class="editorial-lead-p">{{ profile.about_story }}</p>
+                    <p class="text-muted">
+                        My long-term ambition is to work on intelligent autonomous systems and robotics—bridging
+                        practical software architecture, machine learning, and self-hosted infrastructure.
+                    </p>
+                </div>
+
+                <div class="philosophy-col">
+                    <div class="spec-label mono">ENGINEERING PHILOSOPHY</div>
+                    <div class="philosophy-list">
+                        <div class="philosophy-item">
+                            <span class="mono text-accent">01</span>
+                            <div>
+                                <strong>Understand before optimizing.</strong>
+                                <p class="text-muted">Read the mechanics, trace the failure modes, then refine.</p>
+                            </div>
+                        </div>
+                        <div class="philosophy-item">
+                            <span class="mono text-accent">02</span>
+                            <div>
+                                <strong>Build to learn.</strong>
+                                <p class="text-muted">Every repository is an experiment in how real systems behave.</p>
+                            </div>
+                        </div>
+                        <div class="philosophy-item">
+                            <span class="mono text-accent">03</span>
+                            <div>
+                                <strong>Prefer owning the system.</strong>
+                                <p class="text-muted">Reduce unnecessary dependencies and keep abstractions transparent.</p>
+                            </div>
+                        </div>
+                        <div class="philosophy-item">
+                            <span class="mono text-accent">04</span>
+                            <div>
+                                <strong>AI as an engineering tool.</strong>
+                                <p class="text-muted">Use models to accelerate analysis, never as a substitute for rigor.</p>
+                            </div>
                         </div>
                     </div>
                 </div>
+            </div>
 
-                <div class="language-pills" id="language-pills" role="group" aria-label="Filter by programming language">
-                    <button type="button" class="filter-pill active mono" data-lang="all">All</button>
-                </div>
-
-                <!-- Explorer Grid -->
-                <div id="projects-explorer-grid" class="projects-explorer-grid">
-                    <div class="skeleton-card"></div>
-                    <div class="skeleton-card"></div>
-                    <div class="skeleton-card"></div>
-                </div>
-
-                <!-- Progressive Load & GitHub Link -->
-                <div class="projects-footer-actions" id="projects-footer-actions">
-                    <button type="button" class="btn btn-secondary mono hidden" id="projects-more-btn">
-                        View More Projects
-                    </button>
-                    <a
-                        href="https://github.com/{{ github_username }}?tab=repositories"
-                        target="_blank"
-                        rel="noreferrer"
-                        class="btn btn-ghost mono"
-                    >
-                        All Repositories on GitHub ↗
-                    </a>
-                </div>
-            </section>
-
-            <!-- 4. Certificates -->
-            <section id="certificates" class="workspace-section">
-                <div class="section-header">
+            <!-- Technology Relationship Map -->
+            <div class="surface-box" style="margin-top: 32px;" id="tech-map">
+                <div class="box-header-row">
                     <div>
-                        <div class="section-kicker mono">04 // CERTIFICATES</div>
-                        <h2 class="section-title">Verified Credentials</h2>
-                        <p class="section-subtitle">Synced from Google Drive repository.</p>
+                        <div class="spec-label mono" style="margin-bottom:4px;">TECHNOLOGY CONSTELLATION</div>
+                        <span class="text-muted" style="font-size:0.88rem;">Select a verified technology to see connected repositories and evidence.</span>
                     </div>
                 </div>
+                <div id="tech-map-pills" class="language-pills">
+                    <span class="mono text-muted">Mapping verified technologies...</span>
+                </div>
+                <div id="tech-map-projects" class="tech-map-projects"></div>
+            </div>
+        </section>
 
-                {% if certificates %}
+        <!-- 3. PROJECTS: Engineering Case Studies -->
+        <section id="projects" class="ed-section">
+            <div class="ed-section-head row-head">
+                <div>
+                    <span class="mono text-accent">SELECTED SYSTEMS</span>
+                    <h2>Engineering Case Studies</h2>
+                    <p class="section-subtitle">
+                        Curated dynamically from GitHub. Click any system to launch Project X-Ray for architecture,
+                        workflows, and live previews.
+                    </p>
+                </div>
+                <div class="workbench-status-group">
+                    <span class="mono workbench-count-badge" id="workbench-result-count">0 ACTIVE</span>
+                    <button type="button" class="btn btn-ghost mono" id="refresh-projects-btn">↻ Sync</button>
+                </div>
+            </div>
+
+            <div class="explorer-toolbar command-console">
+                <div class="explorer-search-wrap">
+                    <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input
+                        type="search"
+                        id="project-search-input"
+                        class="explorer-input"
+                        placeholder="Search systems, languages, or topics..."
+                        autocomplete="off"
+                    />
+                </div>
+                <div class="explorer-filters">
+                    <select id="project-topic-select" class="explorer-select mono" aria-label="Filter by topic">
+                        <option value="all">All Topics</option>
+                    </select>
+                    <select id="project-sort-select" class="explorer-select mono" aria-label="Sort repositories">
+                        <option value="updated">Sort: Recently Updated</option>
+                        <option value="stars">Sort: Most Stars</option>
+                    </select>
+                    <div class="view-toggle" role="group" aria-label="Project layout view">
+                        <button type="button" class="view-btn active mono" data-view="grid">GRID</button>
+                        <button type="button" class="view-btn mono" data-view="list">LIST</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="language-pills" id="language-pills" role="group" aria-label="Filter by language">
+                <button type="button" class="filter-pill active mono" data-lang="all">All</button>
+            </div>
+
+            <div id="projects-explorer-grid" class="projects-explorer-grid">
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+            </div>
+
+            <div class="projects-footer-actions" id="projects-footer-actions">
+                <button type="button" class="btn btn-secondary mono hidden" id="projects-more-btn">
+                    View More Projects
+                </button>
+                <a
+                    href="https://github.com/{{ github_username }}?tab=repositories"
+                    target="_blank"
+                    rel="noreferrer"
+                    class="btn btn-ghost mono"
+                >
+                    All Repositories on GitHub ↗
+                </a>
+            </div>
+        </section>
+
+        <!-- 4. EXPERIMENTS & RESEARCH NOTEBOOK -->
+        <section id="experiments" class="ed-section">
+            <div class="ed-section-head">
+                <span class="mono text-accent">LAB NOTEBOOK</span>
+                <h2>Experiments &amp; Research</h2>
+                <p class="section-subtitle">
+                    Ongoing explorations in LLMs, self-hosted infrastructure, and autonomous systems—distinct from finished releases.
+                </p>
+            </div>
+
+            <div class="experiments-grid">
+                {% for exp in experiments %}
+                <article class="experiment-note">
+                    <div class="exp-head mono">
+                        <span class="badge badge-accent">{{ exp.status }}</span>
+                        <span class="text-muted">{{ exp.category }} · {{ exp.date }}</span>
+                    </div>
+                    <h3>{{ exp.title }}</h3>
+                    <p class="text-muted">{{ exp.description }}</p>
+                    {% if exp.link %}
+                    <a href="{{ exp.link }}" target="_blank" rel="noreferrer" class="mono text-accent">Reference ↗</a>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- 5. JOURNEY: Timeline, Experience, Certificates, GitHub & Journal -->
+        <section id="journey" class="ed-section">
+            <div class="ed-section-head row-head">
+                <div>
+                    <span class="mono text-accent">JOURNEY &amp; EVIDENCE</span>
+                    <h2>Evolution, Credentials &amp; Journal</h2>
+                </div>
+                <div class="language-pills" id="timeline-filters" style="margin-bottom:0;">
+                    <button type="button" class="filter-pill active mono" data-tl-cat="all">All</button>
+                    <button type="button" class="filter-pill mono" data-tl-cat="academic">Academic</button>
+                    <button type="button" class="filter-pill mono" data-tl-cat="projects">Projects</button>
+                    <button type="button" class="filter-pill mono" data-tl-cat="career">Career</button>
+                    <button type="button" class="filter-pill mono" data-tl-cat="certifications">Certifications</button>
+                </div>
+            </div>
+
+            <div class="timeline" id="evolution-timeline-list">
+                {% for edu in education %}
+                <div class="timeline-entry">
+                    <div class="timeline-marker"></div>
+                    <div class="surface-box timeline-body">
+                        <div class="timeline-top">
+                            <h3>{{ edu.degree }}</h3>
+                            <span class="mono timeline-date">{{ edu.period or 'Completed' }}</span>
+                        </div>
+                        <p class="timeline-org">{{ edu.university }}</p>
+                        {% if edu.cgpa is defined and edu.cgpa is not none %}
+                        <p class="timeline-score mono">CGPA: {{ edu.cgpa }}</p>
+                        {% elif edu.score %}
+                        <p class="timeline-score mono">{{ edu.score }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% if certificates %}
+            <div style="margin-top: 36px;">
+                <div class="spec-label mono">VERIFIED CREDENTIALS</div>
                 <div class="cert-ledger">
                     {% for cert in certificates %}
                     <div class="cert-ledger-row">
@@ -488,7 +345,7 @@
                             <span class="cert-name">{{ cert.name }}</span>
                         </div>
                         <div class="cert-ledger-right">
-                            <span class="cert-verified mono">VERIFIED // DRIVE</span>
+                            <span class="cert-verified mono">{{ cert.issuer or 'VERIFIED' }}</span>
                             <a href="{{ cert.link }}" target="_blank" rel="noreferrer" class="btn btn-secondary btn-sm mono">
                                 Inspect ↗
                             </a>
@@ -496,35 +353,21 @@
                     </div>
                     {% endfor %}
                 </div>
-                {% else %}
-                <div class="surface-box empty-state mono">
-                    No certificates loaded. Configure GOOGLE_API_KEY to sync from Drive.
-                </div>
-                {% endif %}
-            </section>
+            </div>
+            {% endif %}
 
-            <!-- 5. GitHub Activity & LeetCode -->
-            <section id="github-activity" class="workspace-section">
-                <div class="section-header">
-                    <div>
-                        <div class="section-kicker mono">05 // GITHUB &amp; LEETCODE</div>
-                        <h2 class="section-title">Engineering Activity</h2>
-                    </div>
-                    <a href="https://github.com/{{ github_username }}" target="_blank" rel="noreferrer" class="btn btn-ghost btn-sm mono">
-                        @{{ github_username }} ↗
-                    </a>
-                </div>
-
+            <!-- GitHub Activity & LeetCode -->
+            <div style="margin-top: 36px;">
+                <div class="spec-label mono">GITHUB &amp; PROBLEM SOLVING</div>
                 <div id="git-stats-grid" class="stats-grid">
-                    <div class="surface-box stat-card"><span class="mono">Loading GitHub stats...</span></div>
+                    <div class="surface-box stat-card"><span class="mono">Syncing GitHub stats...</span></div>
                 </div>
-
                 <div class="activity-panels">
                     <div class="surface-box chart-box">
                         <div class="box-header-row">
                             <span class="box-title-sm mono">GITHUB CONTRIBUTION GRAPH</span>
                             <a href="https://github.com/{{ github_username }}" target="_blank" rel="noreferrer" class="mono text-accent">
-                                Profile ↗
+                                @{{ github_username }} ↗
                             </a>
                         </div>
                         <div class="chart-scroll">
@@ -535,10 +378,9 @@
                             />
                         </div>
                     </div>
-
                     <div class="surface-box chart-box">
                         <div class="box-header-row">
-                            <span class="box-title-sm mono">LEETCODE PROBLEM SOLVING</span>
+                            <span class="box-title-sm mono">LEETCODE STATISTICS</span>
                             <a href="https://leetcode.com/u/akshatsahay19/" target="_blank" rel="noreferrer" class="mono text-accent">
                                 @akshatsahay19 ↗
                             </a>
@@ -552,185 +394,118 @@
                         </div>
                     </div>
                 </div>
-            </section>
+            </div>
 
-            <!-- 6. Education & Evolution Timeline -->
-            <section id="education" class="workspace-section">
-                <div class="section-header">
-                    <div>
-                        <div class="section-kicker mono">06 // ENGINEERING EVOLUTION TIMELINE</div>
-                        <h2 class="section-title">Academic &amp; Engineering Milestones</h2>
-                    </div>
-                    <div class="language-pills" id="timeline-filters" style="margin-bottom:0;">
-                        <button type="button" class="filter-pill active mono" data-tl-cat="all">All</button>
-                        <button type="button" class="filter-pill mono" data-tl-cat="academic">Academic</button>
-                        <button type="button" class="filter-pill mono" data-tl-cat="projects">Projects</button>
-                        <button type="button" class="filter-pill mono" data-tl-cat="career">Career</button>
-                        <button type="button" class="filter-pill mono" data-tl-cat="certifications">Certifications</button>
-                    </div>
-                </div>
-
-                <div class="timeline" id="evolution-timeline-list">
-                    {% for edu in education %}
-                    <div class="timeline-entry">
-                        <div class="timeline-marker"></div>
-                        <div class="surface-box timeline-body">
-                            <div class="timeline-top">
-                                <h3>{{ edu.degree }}</h3>
-                                <span class="mono timeline-date">{{ edu.period or 'Completed' }}</span>
+            <!-- Engineering Journal -->
+            <div style="margin-top: 36px;" id="engineering-log">
+                <div class="spec-label mono">ENGINEERING JOURNAL</div>
+                <div class="log-ledger" id="engineering-log-list">
+                    {% for entry in engineering_logs %}
+                    <article class="log-entry-row">
+                        <button type="button" class="log-entry-trigger" aria-expanded="{{ 'true' if loop.first else 'false' }}">
+                            <div class="log-entry-head">
+                                <span class="log-id mono">{{ entry.id | upper }}</span>
+                                <span class="log-date mono">{{ entry.date }}</span>
+                                <span class="badge mono">{{ entry.tag }}</span>
+                                <h3 class="log-title">{{ entry.title }}</h3>
                             </div>
-                            <p class="timeline-org">{{ edu.university }}</p>
-                            {% if edu.cgpa is defined and edu.cgpa is not none %}
-                            <p class="timeline-score mono">CGPA: {{ edu.cgpa }}</p>
-                            {% elif edu.score %}
-                            <p class="timeline-score mono">{{ edu.score }}</p>
+                            <span class="log-chevron mono">{{ '−' if loop.first else '+' }}</span>
+                        </button>
+                        <div class="log-entry-body {{ '' if loop.first else 'hidden' }}">
+                            <p class="log-summary">{{ entry.summary }}</p>
+                            {% if entry.details %}
+                            <ul class="log-details">
+                                {% for detail in entry.details %}
+                                <li>{{ detail }}</li>
+                                {% endfor %}
+                            </ul>
                             {% endif %}
                         </div>
-                    </div>
+                    </article>
                     {% endfor %}
                 </div>
-            </section>
+            </div>
+        </section>
 
-            <!-- 7. Engineering Log (R&D Changelog) -->
-            <section id="engineering-log" class="workspace-section">
-                <div class="section-header">
-                    <div>
-                        <div class="section-kicker mono">07 // R&amp;D CHANGELOG</div>
-                        <h2 class="section-title">Engineering Log</h2>
+        <!-- 6. CONTACT -->
+        <section id="contact" class="ed-section">
+            <div class="ed-section-head">
+                <span class="mono text-accent">GET IN TOUCH</span>
+                <h2>Let's Build Something Meaningful</h2>
+            </div>
+
+            <div class="contact-console">
+                <div class="contact-channels">
+                    <p class="text-muted">
+                        Open to AI/ML engineering internships, research collaborations, and building practical
+                        software systems from the ground up.
+                    </p>
+                    <div class="channel-list mono">
+                        <a href="mailto:{{ profile.email }}" class="channel-item">
+                            <span>EMAIL</span>
+                            <span>{{ profile.email }} ↗</span>
+                        </a>
+                        <a href="{{ profile.github_url }}" target="_blank" rel="noreferrer" class="channel-item">
+                            <span>GITHUB</span>
+                            <span>@{{ github_username }} ↗</span>
+                        </a>
+                        <a href="{{ profile.linkedin_url }}" target="_blank" rel="noreferrer" class="channel-item">
+                            <span>LINKEDIN</span>
+                            <span>/in/akshatsahay72 ↗</span>
+                        </a>
+                        <a href="{{ profile.leetcode_url }}" target="_blank" rel="noreferrer" class="channel-item">
+                            <span>LEETCODE</span>
+                            <span>@akshatsahay19 ↗</span>
+                        </a>
                     </div>
                 </div>
 
-                <div class="log-ledger" id="engineering-log-list">
-                    {% if engineering_logs %}
-                        {% for entry in engineering_logs %}
-                        <article class="log-entry-row">
-                            <button type="button" class="log-entry-trigger" aria-expanded="{{ 'true' if loop.first else 'false' }}">
-                                <div class="log-entry-head">
-                                    <span class="log-id mono">{{ entry.id | upper }}</span>
-                                    <span class="log-date mono">{{ entry.date }}</span>
-                                    <span class="badge mono">{{ entry.tag }}</span>
-                                    <h3 class="log-title">{{ entry.title }}</h3>
-                                </div>
-                                <span class="log-chevron mono">{{ '−' if loop.first else '+' }}</span>
-                            </button>
-                            <div class="log-entry-body {{ '' if loop.first else 'hidden' }}">
-                                <p class="log-summary">{{ entry.summary }}</p>
-                                {% if entry.details %}
-                                <ul class="log-details">
-                                    {% for detail in entry.details %}
-                                    <li>{{ detail }}</li>
-                                    {% endfor %}
-                                </ul>
-                                {% endif %}
-                            </div>
-                        </article>
-                        {% endfor %}
-                    {% else %}
-                    <div class="surface-box empty-state mono">No engineering log entries available.</div>
-                    {% endif %}
-                </div>
-            </section>
-
-            <!-- 8. Contact (Dispatch Console) -->
-            <section id="contact" class="workspace-section">
-                <div class="section-header">
-                    <div>
-                        <div class="section-kicker mono">08 // DISPATCH CONSOLE</div>
-                        <h2 class="section-title">Contact</h2>
-                    </div>
-                </div>
-
-                <div class="contact-console">
-                    <div class="contact-channels">
-                        <div class="spec-label mono">DIRECT CHANNELS</div>
-                        <p class="text-muted">
-                            Available for AI/ML engineering internships, research collaborations, and backend/ML
-                            system builds.
-                        </p>
-                        <div class="channel-list mono">
-                            <a href="mailto:akshatsahay19@gmail.com" class="channel-item">
-                                <span>EMAIL</span>
-                                <span>akshatsahay19@gmail.com ↗</span>
-                            </a>
-                            <a href="https://github.com/{{ github_username }}" target="_blank" rel="noreferrer" class="channel-item">
-                                <span>GITHUB</span>
-                                <span>@{{ github_username }} ↗</span>
-                            </a>
-                            <a href="https://www.linkedin.com/in/akshatsahay72/" target="_blank" rel="noreferrer" class="channel-item">
-                                <span>LINKEDIN</span>
-                                <span>/in/akshatsahay72 ↗</span>
-                            </a>
-                        </div>
-                    </div>
-
-                    <div class="surface-box contact-box">
-                        <form id="contact-form" class="contact-form">
-                            <div class="form-grid">
-                                <div class="form-field">
-                                    <label for="contact-name" class="mono">NAME</label>
-                                    <input id="contact-name" name="name" type="text" required placeholder="Your name" />
-                                </div>
-                                <div class="form-field">
-                                    <label for="contact-email" class="mono">EMAIL</label>
-                                    <input id="contact-email" name="email" type="email" required placeholder="you@example.com" />
-                                </div>
+                <div class="surface-box contact-box">
+                    <form id="contact-form" class="contact-form">
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="contact-name" class="mono">NAME</label>
+                                <input id="contact-name" name="name" type="text" required placeholder="Your name" />
                             </div>
                             <div class="form-field">
-                                <label for="contact-message" class="mono">MESSAGE</label>
-                                <textarea
-                                    id="contact-message"
-                                    name="message"
-                                    rows="4"
-                                    required
-                                    placeholder="Write your message..."
-                                ></textarea>
+                                <label for="contact-email" class="mono">EMAIL</label>
+                                <input id="contact-email" name="email" type="email" required placeholder="you@example.com" />
                             </div>
-                            <div class="form-actions">
-                                <button type="submit" class="btn btn-primary" id="submitBtn">Send Dispatch</button>
-                                <span id="contact-status" class="contact-status mono" aria-live="polite"></span>
-                            </div>
-                        </form>
-                    </div>
+                        </div>
+                        <div class="form-field">
+                            <label for="contact-message" class="mono">MESSAGE</label>
+                            <textarea id="contact-message" name="message" rows="4" required placeholder="Tell me what you're building..."></textarea>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary" id="submitBtn">Send Message</button>
+                            <span id="contact-status" class="contact-status mono" aria-live="polite"></span>
+                        </div>
+                    </form>
                 </div>
-            </section>
-        </main>
-    </div>
+            </div>
+        </section>
+    </main>
 
-    <!-- Secondary Project Workspace Window -->
-    <div
-        id="project-workspace-overlay"
-        class="project-workspace-overlay hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pw-title"
-    >
+    <!-- Project X-Ray Secondary Workspace -->
+    <div id="project-workspace-overlay" class="project-workspace-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pw-title">
         <div class="project-workspace-panel" id="project-workspace-panel">
             <header class="pw-header">
                 <div class="pw-header-left">
-                    <span class="pw-kicker mono">PROJECT WORKSPACE</span>
+                    <span class="pw-kicker mono">PROJECT X-RAY</span>
                     <div class="pw-title-row">
                         <h2 id="pw-title" class="pw-title">Loading...</h2>
                         <span id="pw-status-badge" class="badge mono">repository</span>
                     </div>
                 </div>
                 <div class="pw-header-actions">
-                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-refresh-btn" title="Re-analyze repository">
-                        ↻ Refresh
-                    </button>
-                    <button type="button" class="btn btn-secondary btn-sm mono" id="pw-ask-ai-btn">
-                        Ask AI
-                    </button>
-                    <a id="pw-github-link" href="#" target="_blank" rel="noreferrer" class="btn btn-primary btn-sm mono">
-                        GitHub ↗
-                    </a>
-                    <button type="button" class="icon-btn pw-close-btn" id="pw-close-btn" aria-label="Close project workspace">
-                        &times;
-                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-refresh-btn">↻ Refresh</button>
+                    <button type="button" class="btn btn-secondary btn-sm mono" id="pw-ask-ai-btn">Ask AI</button>
+                    <a id="pw-github-link" href="#" target="_blank" rel="noreferrer" class="btn btn-primary btn-sm mono">GitHub ↗</a>
+                    <button type="button" class="icon-btn pw-close-btn" id="pw-close-btn" aria-label="Close Project X-Ray">&times;</button>
                 </div>
             </header>
 
             <div class="pw-body" id="pw-body">
-                <!-- Loading State -->
                 <div id="pw-loading" class="pw-loading">
                     <div class="skeleton-line wide"></div>
                     <div class="skeleton-line"></div>
@@ -741,7 +516,6 @@
                     <p class="mono text-muted">Fetching repository metadata, README, and Groq analysis...</p>
                 </div>
 
-                <!-- Error State -->
                 <div id="pw-error" class="pw-error hidden">
                     <div class="surface-box error-box">
                         <h3 class="mono">Unable to load project workspace</h3>
@@ -749,30 +523,25 @@
                     </div>
                 </div>
 
-                <!-- Loaded Content -->
                 <div id="pw-content" class="pw-content hidden">
                     <div id="pw-ai-warning" class="pw-ai-warning hidden">
                         <span class="mono">AI SUMMARY UNAVAILABLE:</span>
                         <span id="pw-ai-warning-text"></span>
                     </div>
 
-                    <!-- Workspace Sub-navigation -->
                     <div class="pw-tabs" role="tablist">
                         <button type="button" class="pw-tab active mono" data-pw-tab="overview">Overview</button>
                         <button type="button" class="pw-tab mono" data-pw-tab="architecture">Architecture &amp; Workflow</button>
                         <button type="button" class="pw-tab mono" data-pw-tab="technical">Technical Details</button>
-                        <button type="button" class="pw-tab mono" data-pw-tab="repository">Repo &amp; Simulation</button>
+                        <button type="button" class="pw-tab mono" data-pw-tab="repository">Live Demo &amp; Repo</button>
                     </div>
 
-                    <!-- Tab 1: Overview -->
                     <div class="pw-tab-panel active" data-pw-panel="overview">
                         <div class="pw-meta-strip mono" id="pw-meta-strip"></div>
-
                         <div class="surface-box pw-block">
-                            <h3 class="box-title-sm mono">GENERATED OVERVIEW</h3>
+                            <h3 class="box-title-sm mono">OVERVIEW</h3>
                             <p id="pw-overview-text" class="pw-prose"></p>
                         </div>
-
                         <div class="pw-two-col">
                             <div class="surface-box pw-block">
                                 <h3 class="box-title-sm mono">PROBLEM</h3>
@@ -783,14 +552,12 @@
                                 <p id="pw-solution-text" class="pw-prose"></p>
                             </div>
                         </div>
-
                         <div class="surface-box pw-block">
                             <h3 class="box-title-sm mono">TECHNOLOGIES</h3>
                             <div id="pw-tech-tags" class="tag-list"></div>
                         </div>
                     </div>
 
-                    <!-- Tab 2: Architecture & Workflow -->
                     <div class="pw-tab-panel" data-pw-panel="architecture">
                         <div class="surface-box pw-block" id="pw-workflow-block">
                             <div class="box-header-row">
@@ -803,11 +570,11 @@
 
                         <div class="surface-box pw-block" id="pw-arch-block">
                             <div class="box-header-row">
-                                <h3 class="box-title-sm mono">PROJECT X-RAY // ARCHITECTURE EXPLORER</h3>
+                                <h3 class="box-title-sm mono">PROJECT X-RAY // ARCHITECTURE</h3>
                                 <div style="display:flex;align-items:center;gap:6px;">
-                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-in" title="Zoom in">+</button>
-                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-out" title="Zoom out">−</button>
-                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-reset" title="Reset view">Reset</button>
+                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-in">+</button>
+                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-out">−</button>
+                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-arch-zoom-reset">Reset</button>
                                 </div>
                             </div>
                             <div id="pw-arch-diagram-wrap" class="arch-diagram-wrap hidden">
@@ -816,19 +583,17 @@
                             <div class="arch-explorer">
                                 <div id="pw-arch-nodes" class="arch-nodes"></div>
                                 <div id="pw-arch-detail" class="arch-detail">
-                                    <p class="mono text-muted">Select a component to view its responsibility and linked files.</p>
+                                    <p class="mono text-muted">Select a component to inspect.</p>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Tab 3: Technical Details -->
                     <div class="pw-tab-panel" data-pw-panel="technical">
                         <div class="surface-box pw-block" id="pw-components-block">
                             <h3 class="box-title-sm mono">KEY COMPONENTS</h3>
                             <div id="pw-components-list" class="components-list"></div>
                         </div>
-
                         <div class="pw-two-col">
                             <div class="surface-box pw-block" id="pw-decisions-block">
                                 <h3 class="box-title-sm mono">TECHNICAL DECISIONS</h3>
@@ -839,51 +604,34 @@
                                 <ul id="pw-challenges-list" class="detail-list"></ul>
                             </div>
                         </div>
-
                         <div class="surface-box pw-block" id="pw-future-block">
                             <h3 class="box-title-sm mono">DOCUMENTED FUTURE IMPROVEMENTS</h3>
                             <ul id="pw-future-list" class="detail-list"></ul>
                         </div>
                     </div>
 
-                    <!-- Tab 4: Repository & Simulation -->
                     <div class="pw-tab-panel" data-pw-panel="repository">
-                        <!-- Verified Live Demo Browser Preview -->
                         <div id="pw-live-demo-box" class="surface-box pw-block hidden">
                             <div class="box-header-row">
-                                <h3 class="box-title-sm mono">VERIFIED LIVE DEMO PREVIEW</h3>
+                                <h3 class="box-title-sm mono">VERIFIED LIVE DEMO</h3>
                                 <a id="pw-demo-ext-link" href="#" target="_blank" rel="noreferrer" class="btn btn-secondary btn-sm mono">
                                     Open externally ↗
                                 </a>
                             </div>
                             <div class="project-browser" id="pw-browser">
                                 <div class="browser-toolbar">
-                                    <span class="window-controls" aria-hidden="true">
-                                        <i></i><i></i><i></i>
-                                    </span>
+                                    <span class="window-controls" aria-hidden="true"><i></i><i></i><i></i></span>
                                     <span class="browser-url mono" id="pw-browser-url"></span>
-                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-load-iframe-btn">
-                                        Load Preview
-                                    </button>
+                                    <button type="button" class="btn btn-ghost btn-sm mono" id="pw-load-iframe-btn">Load Preview</button>
                                 </div>
                                 <div class="browser-viewport" id="pw-browser-viewport">
                                     <div class="browser-placeholder mono" id="pw-browser-placeholder">
                                         Click "Load Preview" to embed the live application, or open externally.
                                     </div>
-                                    <iframe
-                                        id="pw-browser-iframe"
-                                        title="Live project preview"
-                                        class="hidden"
-                                        loading="lazy"
-                                        sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-                                    ></iframe>
+                                    <iframe id="pw-browser-iframe" title="Live project preview" class="hidden" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
                                     <div class="browser-fallback hidden" id="pw-browser-fallback">
-                                        <p class="mono text-muted">
-                                            This site blocks embedded previews via X-Frame-Options or CSP.
-                                        </p>
-                                        <a id="pw-browser-fallback-link" href="#" target="_blank" rel="noreferrer" class="btn btn-primary btn-sm mono">
-                                            Launch Live Site ↗
-                                        </a>
+                                        <p class="mono text-muted">Embedded preview blocked by site security headers (CSP / X-Frame-Options).</p>
+                                        <a id="pw-browser-fallback-link" href="#" target="_blank" rel="noreferrer" class="btn btn-primary btn-sm mono">Launch Live Site ↗</a>
                                     </div>
                                 </div>
                             </div>
@@ -907,9 +655,7 @@
                             <div class="surface-box pw-block">
                                 <div class="box-header-row">
                                     <h3 class="box-title-sm mono">README EXCERPT</h3>
-                                    <a id="pw-readme-link" href="#" target="_blank" rel="noreferrer" class="mono text-accent hidden">
-                                        Open Full README ↗
-                                    </a>
+                                    <a id="pw-readme-link" href="#" target="_blank" rel="noreferrer" class="mono text-accent hidden">Open Full README ↗</a>
                                 </div>
                                 <pre id="pw-readme-excerpt" class="readme-excerpt mono"></pre>
                             </div>
@@ -925,20 +671,14 @@
         <div class="command-palette">
             <div class="cmd-input-row">
                 <span class="mono text-accent">&gt;</span>
-                <input
-                    type="text"
-                    id="cmd-palette-input"
-                    placeholder="Jump to section, search projects, or run an action..."
-                    autocomplete="off"
-                    spellcheck="false"
-                />
+                <input type="text" id="cmd-palette-input" placeholder="Jump to section, search projects, or run an action..." autocomplete="off" spellcheck="false" />
                 <kbd class="mono">ESC</kbd>
             </div>
             <div id="cmd-palette-results" class="cmd-results"></div>
         </div>
     </div>
 
-    <!-- AI Chatbot Assistant -->
+    <!-- Ask Akshat AI -->
     <div id="ai-chat-widget" class="ai-chat-widget">
         <div id="ai-chat-panel" class="ai-chat-panel hidden">
             <div class="ai-chat-header">
@@ -960,7 +700,6 @@
                 </button>
             </div>
         </div>
-
         <button type="button" id="ai-chat-toggle" class="ai-chat-toggle" title="Ask Akshat AI">
             <span class="mono">AI</span>
         </button>

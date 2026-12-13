@@ -2908,3 +2908,331 @@ kbd {
     transition: transform 0.2s ease-out;
     transform-origin: center center;
 }
+
+
+/* =========================================
+   THE MIND BEHIND THE MACHINES — Editorial Layout
+   ========================================= */
+
+.editorial-body {
+    overflow-x: hidden;
+}
+
+.editorial-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 62px;
+    background: rgba(17, 19, 18, 0.86);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    z-index: 60;
+    transition: transform 0.25s ease, background-color 0.2s ease;
+}
+
+.editorial-nav-inner {
+    max-width: 1160px;
+    height: 100%;
+    margin: 0 auto;
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.editorial-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    font-weight: 700;
+    font-size: 0.96rem;
+    text-decoration: none;
+}
+
+.editorial-brand:hover {
+    text-decoration: none;
+    color: var(--accent);
+}
+
+.editorial-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ed-nav-btn {
+    padding: 7px 12px;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.ed-nav-btn:hover {
+    color: var(--text);
+    background: var(--surface);
+}
+
+.ed-nav-btn.active {
+    color: var(--accent);
+    background: var(--accent-soft);
+}
+
+.editorial-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.mobile-menu-btn {
+    display: none;
+}
+
+.mobile-drawer {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 19, 18, 0.98);
+    z-index: 75;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.mobile-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.mobile-drawer-links {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mobile-drawer-links .ed-nav-btn {
+    text-align: left;
+    font-size: 1.15rem;
+    padding: 12px 14px;
+}
+
+.editorial-main {
+    position: relative;
+    z-index: 1;
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 96px 28px 96px;
+}
+
+.ed-section {
+    padding: 56px 0;
+    border-bottom: 1px solid var(--border);
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.ed-section.in-view {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.ed-section:last-child {
+    border-bottom: none;
+}
+
+.ed-hero {
+    padding-top: 28px;
+    padding-bottom: 68px;
+}
+
+.hero-editorial-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 0.9fr;
+    gap: 48px;
+    align-items: center;
+}
+
+.hero-kicker {
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    margin-bottom: 14px;
+}
+
+.hero-headline {
+    margin: 0 0 18px;
+    font-size: clamp(2.1rem, 4.4vw, 3.3rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+}
+
+.hero-subcopy {
+    margin: 0 0 22px;
+    font-size: 1.05rem;
+    color: var(--muted);
+    max-width: 580px;
+}
+
+.hero-portrait-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s ease-out;
+}
+
+.portrait-schematic-svg {
+    width: min(340px, 100%);
+    height: auto;
+    pointer-events: none;
+}
+
+.portrait-frame {
+    position: absolute;
+    width: 210px;
+    height: 210px;
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid var(--border);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.editorial-portrait {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.portrait-caption {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.76rem;
+    color: var(--muted);
+}
+
+.ed-section-head {
+    margin-bottom: 28px;
+}
+
+.ed-section-head.row-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.ed-section-head h2 {
+    margin: 6px 0 0;
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.about-editorial-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 36px;
+    align-items: start;
+}
+
+.editorial-lead-p {
+    font-size: 1.08rem;
+    line-height: 1.7;
+    margin: 0 0 16px;
+    padding-left: 18px;
+    border-left: 2px solid var(--accent);
+}
+
+.philosophy-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.philosophy-item {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.philosophy-item:last-child {
+    border-bottom: none;
+}
+
+.philosophy-item p {
+    margin: 3px 0 0;
+    font-size: 0.88rem;
+}
+
+.experiments-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    gap: 16px;
+}
+
+.experiment-note {
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--amber-muted);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.exp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.72rem;
+}
+
+.experiment-note h3 {
+    margin: 0;
+    font-size: 1.02rem;
+}
+
+.experiment-note p {
+    margin: 0;
+    font-size: 0.88rem;
+}
+
+@media (max-width: 900px) {
+    .editorial-links {
+        display: none;
+    }
+
+    .mobile-menu-btn {
+        display: inline-flex;
+    }
+
+    .hero-editorial-grid,
+    .about-editorial-grid {
+        grid-template-columns: 1fr;
+        gap: 32px;
+    }
+
+    .editorial-main {
+        padding: 84px 18px 72px;
+    }
+}

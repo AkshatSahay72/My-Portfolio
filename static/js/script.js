@@ -22,36 +22,25 @@
   function scrollToSection(id) {
     const el = document.getElementById(id);
     if (!el) return;
-    const offset = window.innerWidth <= 1024 ? 68 : 24;
-    const top = el.getBoundingClientRect().top + window.scrollY - offset;
+    const top = el.getBoundingClientRect().top + window.scrollY - 76;
     window.scrollTo({ top, behavior: "smooth" });
   }
 
   function setupNavigation() {
-    const sidebar = document.getElementById("workspace-sidebar");
-    const backdrop = document.getElementById("sidebar-backdrop");
-    const toggleBtn = document.getElementById("sidebar-toggle-btn");
-    const closeBtn = document.getElementById("sidebar-close-btn");
+    const drawer = document.getElementById("mobile-drawer");
+    const menuBtn = document.getElementById("mobile-menu-btn");
+    const closeBtn = document.getElementById("mobile-drawer-close");
 
     function closeDrawer() {
-      if (!sidebar) return;
-      sidebar.classList.remove("open");
-      if (backdrop) backdrop.classList.add("hidden");
-      if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
+      if (drawer) drawer.classList.add("hidden");
     }
 
-    function openDrawer() {
-      if (!sidebar) return;
-      sidebar.classList.add("open");
-      if (backdrop) backdrop.classList.remove("hidden");
-      if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "true");
+    if (menuBtn && drawer) {
+      menuBtn.addEventListener("click", () => drawer.classList.remove("hidden"));
     }
-
-    if (toggleBtn) toggleBtn.addEventListener("click", openDrawer);
     if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
-    if (backdrop) backdrop.addEventListener("click", closeDrawer);
 
-    document.querySelectorAll(".nav-item[data-target]").forEach((btn) => {
+    document.querySelectorAll(".ed-nav-btn[data-target]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const target = btn.getAttribute("data-target");
         if (target) scrollToSection(target);
@@ -66,11 +55,11 @@
       });
     });
 
-    // Scroll spy for sidebar active state & section reveal
-    const sections = document.querySelectorAll(".workspace-section[id]");
-    const navItems = document.querySelectorAll(".nav-item[data-target]");
-    const overviewEl = document.getElementById("overview");
-    if (overviewEl) overviewEl.classList.add("in-view");
+    // Scroll spy & section reveal for editorial sections
+    const sections = document.querySelectorAll(".ed-section[id]");
+    const navItems = document.querySelectorAll(".ed-nav-btn[data-target]");
+    const homeEl = document.getElementById("home");
+    if (homeEl) homeEl.classList.add("in-view");
 
     if ("IntersectionObserver" in window && sections.length) {
       const revealObserver = new IntersectionObserver(
@@ -1272,16 +1261,14 @@
   function buildCommandItems(filterText) {
     const q = (filterText || "").trim().toLowerCase();
     const baseItems = [
-      { label: "Go to Overview / Control Deck", type: "Section", action: () => scrollToSection("overview") },
-      { label: "Go to About & Skills", type: "Section", action: () => scrollToSection("about") },
-      { label: "Go to Technology Relationship Map", type: "Section", action: () => scrollToSection("tech-map") },
-      { label: "Go to Projects Workbench", type: "Section", action: () => scrollToSection("projects") },
-      { label: "Go to Certificates", type: "Section", action: () => scrollToSection("certificates") },
-      { label: "Go to GitHub & LeetCode", type: "Section", action: () => scrollToSection("github-activity") },
-      { label: "Go to Education & Evolution Timeline", type: "Section", action: () => scrollToSection("education") },
-      { label: "Go to Engineering Journal / Log", type: "Section", action: () => scrollToSection("engineering-log") },
-      { label: "Go to Contact Console", type: "Section", action: () => scrollToSection("contact") },
-      { label: "Open Command Centre (Admin)", type: "Admin", action: () => (window.location.href = "/admin") },
+      { label: "Go to Home", type: "Section", action: () => scrollToSection("home") },
+      { label: "Go to About & Philosophy", type: "Section", action: () => scrollToSection("about") },
+      { label: "Go to Technology Constellation", type: "Section", action: () => scrollToSection("tech-map") },
+      { label: "Go to Engineering Case Studies", type: "Section", action: () => scrollToSection("projects") },
+      { label: "Go to Experiments & Research", type: "Section", action: () => scrollToSection("experiments") },
+      { label: "Go to Journey & Timeline", type: "Section", action: () => scrollToSection("journey") },
+      { label: "Go to Engineering Journal", type: "Section", action: () => scrollToSection("engineering-log") },
+      { label: "Go to Contact", type: "Section", action: () => scrollToSection("contact") },
       {
         label: "Open GitHub Profile",
         type: "External",
@@ -1351,7 +1338,7 @@
   function setupCommandPalette() {
     const overlay = document.getElementById("command-palette-overlay");
     const input = document.getElementById("cmd-palette-input");
-    const triggers = ["sidebar-cmd-btn", "mobile-cmd-btn", "overview-cmd-btn"];
+    const triggers = ["nav-cmd-btn", "sidebar-cmd-btn", "mobile-cmd-btn", "overview-cmd-btn"];
 
     triggers.forEach((id) => {
       const btn = document.getElementById(id);

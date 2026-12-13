@@ -4,6 +4,9 @@ import os
 import re
 import secrets
 import tempfile
+import time
+import uuid
+from datetime import timedelta
 from functools import wraps
 from typing import Any, Dict, List, Optional
 
@@ -11,8 +14,22 @@ import requests
 from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 from groq import Groq
 
-from connectors.google_docs import sync_google_doc
 from connectors.linkedin import parse_linkedin_csv
+from services.auth_service import (
+    check_rate_limit,
+    clear_attempts,
+    is_auth_configured,
+    is_manage_authenticated,
+    record_failed_attempt,
+    require_manage_auth,
+    verify_admin_password,
+)
+from services.data_validator import (
+    validate_certification_entry,
+    validate_cgpa,
+    validate_experience_entry,
+    validate_external_url,
+)
 from services.intelligence_service import (
     get_engineering_journal,
     get_evidence_skills,
@@ -20,9 +37,21 @@ from services.intelligence_service import (
     get_technology_map,
 )
 from services.profile_service import (
+    get_resolved_achievements,
+    get_resolved_certifications_override,
     get_resolved_education,
     get_resolved_experience,
+    get_resolved_experiments,
+    get_resolved_journal_manual,
     get_resolved_profile,
+)
+from services.storage_service import (
+    get_draft_data,
+    get_published_data,
+    list_revisions,
+    publish_data,
+    revert_to_revision,
+    save_draft_data,
 )
 from services.sync_manager import (
     get_public_sync_status,
@@ -49,6 +78,10 @@ except ImportError:
 app = Flask(__name__)
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024  # 3 MB request cap
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.getenv("VERCEL") or os.getenv("PRODUCTION"))
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
 
 GITHUB_USERNAME = "AkshatSahay72"
 WORKSPACE_CACHE_FILE = os.path.join(
@@ -113,7 +146,27 @@ def get_certificates() -> List[Dict[str, str]]:
     else:
         print("GOOGLE_API_KEY environment variable not set. Cannot fetch certificates.")
 
-    return certificates
+    managed_certs = get_resolved_certifications_override()
+    combined = []
+    for c in managed_certs:
+        combined.append(
+            {
+                "name": c.get("name"),
+                "issuer": c.get("issuer") or "Verified",
+                "date": c.get("date") or "",
+                "link": c.get("url") or c.get("link") or "#",
+            }
+        )
+    for c in certificates:
+        combined.append(
+            {
+                "name": c.get("name"),
+                "issuer": "Google Drive",
+                "date": "",
+                "link": c.get("link"),
+            }
+        )
+    return combined
 
 
 def get_profile_image_path() -> str:
@@ -431,10 +484,12 @@ def _analyze_repo_with_groq(
 def home():
     certificates = get_certificates()
     profile_image = get_profile_image_path()
-    engineering_logs = _load_engineering_logs()
+    engineering_logs = get_resolved_journal_manual() + _load_engineering_logs()
     profile = get_resolved_profile()
     education = get_resolved_education()
     experience = get_resolved_experience()
+    experiments = get_resolved_experiments()
+    achievements = get_resolved_achievements()
     return render_template(
         "index.html",
         certificates=certificates,
@@ -444,6 +499,8 @@ def home():
         profile=profile,
         education=education,
         experience=experience,
+        experiments=experiments,
+        achievements=achievements,
     )
 
 
@@ -572,80 +629,317 @@ def api_timeline():
 
 @app.route("/api/journal")
 def api_journal():
-    manual_logs = _load_engineering_logs()
+    manual_logs = get_resolved_journal_manual() + _load_engineering_logs()
     return jsonify(get_engineering_journal(GITHUB_USERNAME, manual_logs))
 
 
-def _is_admin_authenticated() -> bool:
-    configured_token = os.getenv("PORTFOLIO_ADMIN_TOKEN")
-    if not configured_token:
-        return False
-    header_token = request.headers.get("X-Admin-Token")
-    if header_token and secrets.compare_digest(header_token, configured_token):
-        return True
-    return bool(session.get("is_admin") is True)
+@app.route("/api/experiments")
+def api_experiments():
+    return jsonify(get_resolved_experiments())
 
 
-def _require_admin(fn):
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        if not os.getenv("PORTFOLIO_ADMIN_TOKEN"):
-            return jsonify({"ok": False, "error": "Admin authentication is not configured (PORTFOLIO_ADMIN_TOKEN)."}), 503
-        if not _is_admin_authenticated():
-            return jsonify({"ok": False, "error": "Unauthorized"}), 401
-        if request.method in {"POST", "PUT", "DELETE"}:
-            header_token = request.headers.get("X-Admin-Token")
-            if not header_token:
-                csrf = request.headers.get("X-CSRF-Token") or (request.get_json(silent=True) or {}).get("csrf_token")
-                if not csrf or not session.get("csrf_token") or not secrets.compare_digest(str(csrf), str(session.get("csrf_token"))):
-                    return jsonify({"ok": False, "error": "Invalid CSRF token"}), 403
-        return fn(*args, **kwargs)
-    return wrapper
+def _apply_structured_operation(data: Dict[str, Any], op: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Apply a restricted, validated update operation to a copy of portfolio data.
+    Never executes arbitrary code or file writes.
+    """
+    action = (op.get("action") or "").strip()
+    payload = op.get("payload") if isinstance(op.get("payload"), dict) else {}
+    updated = json.loads(json.dumps(data))
+
+    if action == "update_cgpa":
+        ok, num, reason = validate_cgpa(payload.get("cgpa"))
+        if not ok:
+            raise ValueError(reason or "Invalid CGPA")
+        updated.setdefault("profile", {})["cgpa"] = num
+        if isinstance(updated.get("education"), list) and updated["education"]:
+            updated["education"][0]["cgpa"] = num
+        return updated
+
+    if action == "update_profile":
+        prof = updated.setdefault("profile", {})
+        for field in ("name", "title", "headline", "intro", "about_story"):
+            if isinstance(payload.get(field), str) and payload[field].strip():
+                prof[field] = payload[field].strip()
+        if isinstance(payload.get("current_focus"), list):
+            clean_focus = [str(x).strip() for x in payload["current_focus"] if str(x).strip()]
+            if clean_focus:
+                prof["current_focus"] = clean_focus
+        return updated
+
+    if action == "add_experience":
+        exp = {
+            "id": f"exp-{uuid.uuid4().hex[:6]}",
+            "company": str(payload.get("company") or "").strip(),
+            "title": str(payload.get("title") or payload.get("role") or "").strip(),
+            "employment_type": str(payload.get("employment_type") or "").strip(),
+            "start_date": str(payload.get("start_date") or "").strip(),
+            "end_date": str(payload.get("end_date") or "Present").strip(),
+            "description": str(payload.get("description") or "").strip(),
+        }
+        ok, reason = validate_experience_entry(exp)
+        if not ok:
+            raise ValueError(reason or "Invalid experience")
+        updated.setdefault("experience", []).insert(0, exp)
+        return updated
+
+    if action == "add_certification":
+        cert = {
+            "id": f"cert-{uuid.uuid4().hex[:6]}",
+            "name": str(payload.get("name") or "").strip(),
+            "issuer": str(payload.get("issuer") or "").strip(),
+            "date": str(payload.get("date") or "").strip(),
+            "url": str(payload.get("url") or "").strip(),
+        }
+        ok, reason = validate_certification_entry(cert)
+        if not ok:
+            raise ValueError(reason or "Invalid certification")
+        updated.setdefault("certifications", []).insert(0, cert)
+        return updated
+
+    if action == "add_experiment":
+        title = str(payload.get("title") or "").strip()
+        if not title:
+            raise ValueError("Experiment requires a title.")
+        exp_item = {
+            "id": f"exp-{uuid.uuid4().hex[:6]}",
+            "title": title,
+            "category": str(payload.get("category") or "Research").strip(),
+            "status": str(payload.get("status") or "Experimental").strip(),
+            "date": str(payload.get("date") or "2026-12").strip(),
+            "description": str(payload.get("description") or "").strip(),
+            "link": str(payload.get("link") or "").strip(),
+        }
+        updated.setdefault("experiments", []).insert(0, exp_item)
+        return updated
+
+    if action == "add_journal":
+        title = str(payload.get("title") or "").strip()
+        if not title:
+            raise ValueError("Journal entry requires a title.")
+        entry = {
+            "id": f"log-{uuid.uuid4().hex[:6]}",
+            "date": str(payload.get("date") or "2026-12").strip(),
+            "tag": str(payload.get("tag") or "Engineering").strip(),
+            "title": title,
+            "summary": str(payload.get("summary") or payload.get("description") or "").strip(),
+            "details": [str(d).strip() for d in (payload.get("details") or []) if str(d).strip()],
+        }
+        updated.setdefault("journal", []).insert(0, entry)
+        return updated
+
+    raise ValueError(f"Unsupported operation '{action}'.")
 
 
 @app.route("/admin", methods=["GET", "POST"])
-def admin_console():
-    configured_token = os.getenv("PORTFOLIO_ADMIN_TOKEN")
+def admin_redirect():
+    return redirect(url_for("manage_console"))
+
+
+@app.route("/manage", methods=["GET", "POST"])
+def manage_console():
+    configured = is_auth_configured()
     error = None
+    client_ip = request.remote_addr or "unknown"
 
     if request.method == "POST":
-        submitted = (request.form.get("token") or "").strip()
-        if configured_token and submitted and secrets.compare_digest(submitted, configured_token):
-            session["is_admin"] = True
-            session["csrf_token"] = secrets.token_hex(24)
-            return redirect(url_for("admin_console"))
-        error = "Invalid admin token or admin access not configured."
+        allowed, _ = check_rate_limit(client_ip)
+        if not allowed:
+            error = "Too many login attempts. Please wait 15 minutes."
+        else:
+            submitted = (request.form.get("password") or "").strip()
+            if configured and verify_admin_password(submitted):
+                clear_attempts(client_ip)
+                session.permanent = True
+                session["is_admin"] = True
+                session["admin_exp"] = time.time() + 8 * 3600
+                session["csrf_token"] = secrets.token_hex(24)
+                return redirect(url_for("manage_console"))
+            record_failed_attempt(client_ip)
+            error = "Authentication failed."
 
     if not session.get("csrf_token"):
         session["csrf_token"] = secrets.token_hex(24)
 
+    authed = is_manage_authenticated()
     return render_template(
-        "admin.html",
-        authenticated=_is_admin_authenticated(),
-        configured=bool(configured_token),
+        "manage.html",
+        authenticated=authed,
+        configured=configured,
         csrf_token=session.get("csrf_token"),
         error=error,
-        sync_status=get_public_sync_status() if _is_admin_authenticated() else None,
-        review_items=get_review_queue() if _is_admin_authenticated() else [],
+        draft_data=get_draft_data() if authed else {},
+        revisions=list_revisions() if authed else [],
+        sync_status=get_public_sync_status() if authed else None,
+        review_items=get_review_queue() if authed else [],
     )
 
 
-@app.route("/admin/logout", methods=["POST"])
-def admin_logout():
+@app.route("/manage/logout", methods=["POST"])
+def manage_logout():
     session.clear()
-    return redirect(url_for("admin_console"))
+    return redirect(url_for("manage_console"))
+
+
+@app.route("/api/manage/state", methods=["GET"])
+@require_manage_auth
+def api_manage_state():
+    return jsonify(
+        {
+            "ok": True,
+            "draft": get_draft_data(),
+            "published": get_published_data(),
+            "revisions": list_revisions(),
+            "review_items": get_review_queue(),
+        }
+    )
+
+
+@app.route("/api/manage/save-section", methods=["POST"])
+@require_manage_auth
+def api_manage_save_section():
+    body = request.get_json(silent=True) or {}
+    section = (body.get("section") or "").strip()
+    payload = body.get("payload")
+    publish_now = bool(body.get("publish", False))
+
+    allowed_sections = {
+        "profile",
+        "education",
+        "experience",
+        "skills",
+        "certifications",
+        "achievements",
+        "experiments",
+        "journal",
+        "projects_overrides",
+    }
+    if section not in allowed_sections or payload is None:
+        return jsonify({"ok": False, "error": "Invalid section or payload."}), 400
+
+    draft = get_draft_data()
+    if section == "profile" and isinstance(payload, dict):
+        if "cgpa" in payload and payload["cgpa"] not in (None, ""):
+            ok, num, reason = validate_cgpa(payload["cgpa"])
+            if not ok:
+                return jsonify({"ok": False, "error": reason}), 400
+            payload["cgpa"] = num
+        draft["profile"] = {**(draft.get("profile") or {}), **payload}
+    else:
+        draft[section] = payload
+
+    save_draft_data(draft)
+    if publish_now:
+        res = publish_data(draft, summary=f"Updated {section} via /manage")
+        return jsonify({"ok": True, "published": True, "revision_id": res["revision_id"]})
+    return jsonify({"ok": True, "published": False})
+
+
+@app.route("/api/manage/publish", methods=["POST"])
+@require_manage_auth
+def api_manage_publish():
+    body = request.get_json(silent=True) or {}
+    summary = (body.get("summary") or "Manual publish from /manage").strip()
+    draft = get_draft_data()
+    res = publish_data(draft, summary=summary)
+    return jsonify({"ok": True, "revision_id": res["revision_id"]})
+
+
+@app.route("/api/manage/revert/<rev_id>", methods=["POST"])
+@require_manage_auth
+def api_manage_revert(rev_id: str):
+    restored = revert_to_revision(rev_id)
+    if not restored:
+        return jsonify({"ok": False, "error": "Revision not found."}), 404
+    return jsonify({"ok": True, "restored": True})
+
+
+@app.route("/api/manage/export", methods=["GET"])
+@require_manage_auth
+def api_manage_export():
+    return jsonify(get_published_data())
+
+
+@app.route("/api/manage/chat-edit", methods=["POST"])
+@require_manage_auth
+def api_manage_chat_edit():
+    """
+    Conversational editor: interprets natural language edit requests into a
+    restricted structured operation and returns a preview requiring confirmation.
+    """
+    body = request.get_json(silent=True) or {}
+    instruction = (body.get("instruction") or "").strip()
+    if not instruction:
+        return jsonify({"ok": False, "error": "Missing instruction."}), 400
+
+    groq_key = os.getenv("GROQ_API_KEY")
+    if not groq_key:
+        return jsonify({"ok": False, "error": "GROQ_API_KEY not configured."}), 503
+
+    sys_prompt = (
+        "You are a structured portfolio editor assistant. Convert the admin's request into ONE JSON object.\n"
+        "Allowed actions ONLY:\n"
+        "- update_cgpa: {\"cgpa\": number}\n"
+        "- update_profile: {\"title\"?: string, \"headline\"?: string, \"intro\"?: string, \"about_story\"?: string, \"current_focus\"?: [string]}\n"
+        "- add_experience: {\"company\": string, \"title\": string, \"start_date\"?: string, \"end_date\"?: string, \"description\"?: string}\n"
+        "- add_certification: {\"name\": string, \"issuer\": string, \"date\"?: string, \"url\"?: string}\n"
+        "- add_experiment: {\"title\": string, \"category\"?: string, \"status\"?: string, \"description\"?: string}\n"
+        "- add_journal: {\"title\": string, \"tag\"?: string, \"summary\"?: string}\n"
+        "Return JSON: {\"action\": string, \"payload\": object, \"human_summary\": string}."
+    )
+
+    try:
+        client = Groq(api_key=groq_key)
+        completion = client.chat.completions.create(
+            messages=[
+                {"role": "system", "content": sys_prompt},
+                {"role": "user", "content": instruction},
+            ],
+            model="llama-3.1-8b-instant",
+            temperature=0.1,
+            max_tokens=400,
+            response_format={"type": "json_object"},
+        )
+        parsed = _extract_json_object(completion.choices[0].message.content or "")
+        if not parsed or not parsed.get("action"):
+            return jsonify({"ok": False, "error": "Could not parse a valid structured update."}), 400
+
+        # Dry-run validation against draft
+        _apply_structured_operation(get_draft_data(), parsed)
+        return jsonify(
+            {
+                "ok": True,
+                "proposed_op": {"action": parsed["action"], "payload": parsed.get("payload") or {}},
+                "human_summary": parsed.get("human_summary") or f"Apply {parsed['action']}",
+            }
+        )
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"Unable to prepare edit: {exc}"}), 400
+
+
+@app.route("/api/manage/confirm-edit", methods=["POST"])
+@require_manage_auth
+def api_manage_confirm_edit():
+    body = request.get_json(silent=True) or {}
+    proposed_op = body.get("proposed_op")
+    if not isinstance(proposed_op, dict):
+        return jsonify({"ok": False, "error": "Missing proposed_op."}), 400
+
+    try:
+        updated = _apply_structured_operation(get_draft_data(), proposed_op)
+        res = publish_data(updated, summary=f"Chat edit: {proposed_op.get('action')}")
+        return jsonify({"ok": True, "revision_id": res["revision_id"]})
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
 
 
 @app.route("/api/admin/sync/<source>", methods=["POST"])
-@_require_admin
+@require_manage_auth
 def api_admin_sync(source: str):
     if source == "github":
         repos = get_projects(GITHUB_USERNAME, force_refresh=True)
         record_sync_attempt("github", bool(repos))
         return jsonify({"ok": True, "source": "github", "count": len(repos)})
-    if source == "google_docs":
-        res = sync_google_doc(force_refresh=True)
-        return jsonify({"ok": res.get("ok", False), "source": "google_docs", "detail": res.get("reason")})
     if source == "google_drive":
         certs = get_certificates()
         return jsonify({"ok": True, "source": "google_drive", "count": len(certs)})
@@ -653,23 +947,22 @@ def api_admin_sync(source: str):
 
 
 @app.route("/api/admin/cache/refresh", methods=["POST"])
-@_require_admin
+@require_manage_auth
 def api_admin_cache_refresh():
     _WORKSPACE_MEMORY_CACHE.clear()
     repos = get_projects(GITHUB_USERNAME, force_refresh=True)
-    sync_google_doc(force_refresh=True)
     return jsonify({"ok": True, "refreshed_repos": len(repos)})
 
 
 @app.route("/api/admin/review", methods=["GET"])
-@_require_admin
+@require_manage_auth
 def api_admin_review_list():
     status = request.args.get("status")
     return jsonify({"ok": True, "items": get_review_queue(status=status)})
 
 
 @app.route("/api/admin/review/<item_id>", methods=["POST"])
-@_require_admin
+@require_manage_auth
 def api_admin_review_resolve(item_id: str):
     data = request.get_json(silent=True) or {}
     decision = (data.get("decision") or "").strip().lower()
@@ -680,7 +973,7 @@ def api_admin_review_resolve(item_id: str):
 
 
 @app.route("/api/admin/linkedin-import", methods=["POST"])
-@_require_admin
+@require_manage_auth
 def api_admin_linkedin_import():
     if "file" in request.files:
         f = request.files["file"]

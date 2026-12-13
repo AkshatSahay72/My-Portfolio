@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manage Portfolio — Private Console</title>
+    <style>
+        :root {
+            --bg: #111312; --surface: #191C1A; --elevated: #222724;
+            --text: #E8E9E4; --muted: #969D96; --border: #303631;
+            --accent: #D99A42; --success: #829786; --danger: #D96B6B;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; background: var(--bg); color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 14px; line-height: 1.5;
+        }
+        .wrap { max-width: 1020px; margin: 28px auto; padding: 0 16px 60px; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 18px; margin-bottom: 18px; }
+        h1, h2, h3 { margin: 0 0 10px; }
+        h1 { font-size: 1.35rem; }
+        h2 { font-size: 1rem; color: var(--accent); }
+        label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+        input, textarea, select {
+            width: 100%; padding: 9px 10px; background: var(--bg); color: var(--text);
+            border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 0.9rem;
+        }
+        .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .field { margin-bottom: 12px; }
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+            border-radius: 6px; border: 1px solid var(--border); background: var(--elevated);
+            color: var(--text); cursor: pointer; font-weight: 600; font-size: 0.84rem; text-decoration: none;
+        }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: #111312; }
+        .btn-danger { color: var(--danger); }
+        .row-item { padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; }
+        .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+        .tab-btn { padding: 7px 12px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; cursor: pointer; }
+        .tab-btn.active { border-color: var(--accent); color: var(--accent); background: var(--elevated); }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+        .status-msg { font-size: 0.84rem; color: var(--success); margin-top: 8px; }
+        .err-msg { font-size: 0.84rem; color: var(--danger); margin-top: 8px; }
+        .hidden { display: none !important; }
+        @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="topbar">
+        <div>
+            <h1>Portfolio Management (/manage)</h1>
+            <span style="color:var(--muted);font-size:0.82rem;">Private editor, conversational updater &amp; revision control</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="/" class="btn">← Public Portfolio</a>
+            {% if authenticated %}
+            <a href="/api/manage/export" class="btn" target="_blank">Export JSON</a>
+            <button type="button" class="btn btn-primary" id="publish-all-btn">Publish Draft</button>
+            <form method="post" action="/manage/logout" style="margin:0;">
+                <button type="submit" class="btn">Logout</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if not authenticated %}
+    <div class="card" style="max-width: 420px; margin: 40px auto;">
+        <h2>Administrator Sign In</h2>
+        {% if not configured %}
+        <p class="err-msg">Set ADMIN_PASSWORD_HASH or ADMIN_PASSWORD in server environment.</p>
+        {% endif %}
+        {% if error %}
+        <p class="err-msg">{{ error }}</p>
+        {% endif %}
+        <form method="post" action="/manage">
+            <div class="field">
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" required autocomplete="current-password" />
+            </div>
+            <button type="submit" class="btn btn-primary">Sign In</button>
+        </form>
+    </div>
+    {% else %}
+    <!-- Conversational Editor -->
+    <div class="card">
+        <h2>Conversational Editor (Preview &amp; Confirm)</h2>
+        <p style="color:var(--muted);margin-top:0;">Examples: "Update my CGPA to 8.7", "Add my new internship at Acme AI", "Change my current focus to LLM engineering and robotics"</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input id="chat-edit-input" type="text" placeholder="Describe the update you want to make..." style="flex:1;min-width:220px;" />
+            <button type="button" class="btn btn-primary" id="chat-edit-propose">Propose Update</button>
+        </div>
+        <div id="chat-edit-preview" class="row-item hidden" style="margin-top:12px;">
+            <strong id="chat-edit-summary"></strong>
+            <pre id="chat-edit-json" style="overflow:auto;font-size:0.78rem;color:var(--muted);"></pre>
+            <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-primary" id="chat-edit-confirm">Confirm &amp; Publish</button>
+                <button type="button" class="btn" id="chat-edit-cancel">Cancel</button>
+            </div>
+        </div>
+        <div id="chat-edit-status" class="status-msg"></div>
+    </div>
+
+    <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="profile">Profile &amp; Education</button>
+        <button type="button" class="tab-btn" data-tab="experience">Experience &amp; Certs</button>
+        <button type="button" class="tab-btn" data-tab="experiments">Experiments &amp; Journal</button>
+        <button type="button" class="tab-btn" data-tab="imports">LinkedIn &amp; Sync</button>
+        <button type="button" class="tab-btn" data-tab="revisions">Revisions ({{ revisions | length }})</button>
+    </div>
+
+    <!-- Tab: Profile & Education -->
+    <div class="tab-panel active" data-panel="profile">
+        <div class="card">
+            <h2>Profile Information</h2>
+            <form id="profile-form">
+                <div class="grid-2">
+                    <div class="field"><label>Name</label><input name="name" value="{{ draft_data.profile.name or '' }}" /></div>
+                    <div class="field"><label>Title</label><input name="title" value="{{ draft_data.profile.title or '' }}" /></div>
+                </div>
+                <div class="field"><label>Hero Headline</label><input name="headline" value="{{ draft_data.profile.headline or '' }}" /></div>
+                <div class="field"><label>Short Introduction</label><textarea name="intro" rows="2">{{ draft_data.profile.intro or '' }}</textarea></div>
+                <div class="field"><label>About Story</label><textarea name="about_story" rows="3">{{ draft_data.profile.about_story or '' }}</textarea></div>
+                <div class="grid-2">
+                    <div class="field"><label>University</label><input name="university" value="{{ draft_data.profile.university or '' }}" /></div>
+                    <div class="field"><label>CGPA</label><input name="cgpa" type="number" step="0.01" min="0" max="10" value="{{ draft_data.profile.cgpa or '' }}" /></div>
+                </div>
+                <div class="field"><label>Current Focus (comma-separated)</label><input name="current_focus" value="{{ (draft_data.profile.current_focus or []) | join(', ') }}" /></div>
+                <div style="display:flex;gap:8px;">
+                    <button type="submit" class="btn">Save Draft</button>
+                    <button type="button" class="btn btn-primary" id="save-publish-profile">Save &amp; Publish</button>
+                </div>
+                <div id="profile-status" class="status-msg"></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tab: Experience & Certifications -->
+    <div class="tab-panel" data-panel="experience">
+        <div class="card">
+            <h2>Add Experience</h2>
+            <form id="add-exp-form">
+                <div class="grid-2">
+                    <div class="field"><label>Company</label><input name="company" required /></div>
+                    <div class="field"><label>Role / Title</label><input name="title" required /></div>
+                    <div class="field"><label>Start Date</label><input name="start_date" placeholder="YYYY-MM" /></div>
+                    <div class="field"><label>End Date</label><input name="end_date" value="Present" /></div>
+                </div>
+                <div class="field"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+                <button type="submit" class="btn btn-primary">Add &amp; Publish Experience</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Add Certificate</h2>
+            <form id="add-cert-form">
+                <div class="grid-2">
+                    <div class="field"><label>Certificate Name</label><input name="name" required /></div>
+                    <div class="field"><label>Issuer</label><input name="issuer" required /></div>
+                    <div class="field"><label>Date</label><input name="date" placeholder="YYYY-MM" /></div>
+                    <div class="field"><label>Credential URL</label><input name="url" type="url" placeholder="https://..." /></div>
+                </div>
+                <button type="submit" class="btn btn-primary">Add &amp; Publish Certificate</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tab: Experiments & Journal -->
+    <div class="tab-panel" data-panel="experiments">
+        <div class="card">
+            <h2>Add Experiment</h2>
+            <form id="add-experiment-form">
+                <div class="grid-2">
+                    <div class="field"><label>Title</label><input name="title" required /></div>
+                    <div class="field"><label>Category</label><input name="category" value="AI/ML Research" /></div>
+                    <div class="field"><label>Status</label>
+                        <select name="status">
+                            <option>Experimental</option><option>In Progress</option><option>Research</option><option>Completed</option><option>Planned</option>
+                        </select>
+                    </div>
+                    <div class="field"><label>Date</label><input name="date" value="2026-12" /></div>
+                </div>
+                <div class="field"><label>Description</label><textarea name="description" rows="2"></textarea></div>
+                <button type="submit" class="btn btn-primary">Add &amp; Publish Experiment</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Add Engineering Journal Entry</h2>
+            <form id="add-journal-form">
+                <div class="grid-2">
+                    <div class="field"><label>Title</label><input name="title" required /></div>
+                    <div class="field"><label>Category / Tag</label><input name="tag" value="Architecture" /></div>
+                </div>
+                <div class="field"><label>Summary</label><textarea name="summary" rows="2" required></textarea></div>
+                <button type="submit" class="btn btn-primary">Add &amp; Publish Journal Entry</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tab: LinkedIn & Sync -->
+    <div class="tab-panel" data-panel="imports">
+        <div class="card">
+            <h2>LinkedIn Data Export Import (CSV)</h2>
+            <form id="li-form" enctype="multipart/form-data">
+                <div class="grid-2">
+                    <div class="field"><label>Dataset</label>
+                        <select name="dataset_type"><option value="positions">Positions</option><option value="education">Education</option><option value="skills">Skills</option><option value="certifications">Certifications</option></select>
+                    </div>
+                    <div class="field"><label>CSV File (Max 2 MB)</label><input type="file" name="file" accept=".csv" required /></div>
+                </div>
+                <button type="submit" class="btn">Import CSV</button>
+                <div id="li-status" class="status-msg"></div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Review Queue ({{ review_items | length }})</h2>
+            {% for item in review_items %}
+            <div class="row-item">
+                <div><strong>{{ item.id }}</strong> · {{ item.source }} · {{ item.category }} · <span>{{ item.status }}</span></div>
+                <div style="color:var(--muted);font-size:0.82rem;">{{ item.reason }}</div>
+                {% if item.status == 'pending' %}
+                <div style="margin-top:8px;display:flex;gap:8px;">
+                    <button type="button" class="btn btn-primary rev-btn" data-id="{{ item.id }}" data-dec="approved">Approve</button>
+                    <button type="button" class="btn btn-danger rev-btn" data-id="{{ item.id }}" data-dec="rejected">Reject</button>
+                </div>
+                {% endif %}
+            </div>
+            {% else %}
+            <p style="color:var(--muted);margin:0;">No pending items.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Tab: Revisions -->
+    <div class="tab-panel" data-panel="revisions">
+        <div class="card">
+            <h2>Revision History &amp; Rollback</h2>
+            {% for rev in revisions %}
+            <div class="row-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                <div>
+                    <strong>{{ rev.id }}</strong> — {{ rev.summary }}
+                    <div style="color:var(--muted);font-size:0.78rem;">{{ rev.created_at }}</div>
+                </div>
+                <button type="button" class="btn revert-btn" data-rev="{{ rev.id }}">Revert to Version</button>
+            </div>
+            {% else %}
+            <p style="color:var(--muted);margin:0;">No revisions saved yet.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        const CSRF = {{ csrf_token | tojson }};
+        let pendingOp = null;
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+                document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+                btn.classList.add("active");
+                document.querySelector(`.tab-panel[data-panel="${btn.dataset.tab}"]`).classList.add("active");
+            });
+        });
+
+        async function saveProfile(publish) {
+            const fd = new FormData(document.getElementById("profile-form"));
+            const payload = Object.fromEntries(fd.entries());
+            payload.current_focus = (payload.current_focus || "").split(",").map((s) => s.trim()).filter(Boolean);
+            const res = await fetch("/api/manage/save-section", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF },
+                body: JSON.stringify({ section: "profile", payload, publish })
+            });
+            const data = await res.json();
+            document.getElementById("profile-status").textContent = data.ok ? (publish ? "Published!" : "Draft saved.") : (data.error || "Error");
+        }
+
+        document.getElementById("profile-form").addEventListener("submit", (e) => { e.preventDefault(); saveProfile(false); });
+        document.getElementById("save-publish-profile").addEventListener("click", () => saveProfile(true));
+
+        document.getElementById("publish-all-btn").addEventListener("click", async () => {
+            const res = await fetch("/api/manage/publish", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF },
+                body: JSON.stringify({ summary: "Published draft from /manage" })
+            });
+            if (res.ok) location.reload();
+        });
+
+        async function confirmOp(op) {
+            const res = await fetch("/api/manage/confirm-edit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF },
+                body: JSON.stringify({ proposed_op: op })
+            });
+            return res.json();
+        }
+
+        function wireQuickAdd(formId, actionName) {
+            document.getElementById(formId)?.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const payload = Object.fromEntries(new FormData(e.target).entries());
+                const res = await confirmOp({ action: actionName, payload });
+                if (res.ok) { e.target.reset(); location.reload(); } else { alert(res.error || "Failed"); }
+            });
+        }
+        wireQuickAdd("add-exp-form", "add_experience");
+        wireQuickAdd("add-cert-form", "add_certification");
+        wireQuickAdd("add-experiment-form", "add_experiment");
+        wireQuickAdd("add-journal-form", "add_journal");
+
+        document.getElementById("chat-edit-propose").addEventListener("click", async () => {
+            const instruction = document.getElementById("chat-edit-input").value.trim();
+            if (!instruction) return;
+            document.getElementById("chat-edit-status").textContent = "Analyzing request...";
+            const res = await fetch("/api/manage/chat-edit", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF },
+                body: JSON.stringify({ instruction })
+            });
+            const data = await res.json();
+            if (!data.ok) {
+                document.getElementById("chat-edit-status").textContent = data.error || "Could not propose edit.";
+                return;
+            }
+            pendingOp = data.proposed_op;
+            document.getElementById("chat-edit-summary").textContent = data.human_summary;
+            document.getElementById("chat-edit-json").textContent = JSON.stringify(pendingOp, null, 2);
+            document.getElementById("chat-edit-preview").classList.remove("hidden");
+            document.getElementById("chat-edit-status").textContent = "";
+        });
+
+        document.getElementById("chat-edit-confirm").addEventListener("click", async () => {
+            if (!pendingOp) return;
+            const res = await confirmOp(pendingOp);
+            if (res.ok) location.reload();
+            else document.getElementById("chat-edit-status").textContent = res.error || "Failed";
+        });
+
+        document.getElementById("chat-edit-cancel").addEventListener("click", () => {
+            pendingOp = null;
+            document.getElementById("chat-edit-preview").classList.add("hidden");
+        });
+
+        document.querySelectorAll(".revert-btn").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+                const res = await fetch(`/api/manage/revert/${btn.dataset.rev}`, {
+                    method: "POST", headers: { "X-CSRF-Token": CSRF }
+                });
+                if (res.ok) location.reload();
+            });
+        });
+
+        document.querySelectorAll(".rev-btn").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+                const res = await fetch(`/api/admin/review/${btn.dataset.id}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF },
+                    body: JSON.stringify({ decision: btn.dataset.dec })
+                });
+                if (res.ok) location.reload();
+            });
+        });
+
+        document.getElementById("li-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const res = await fetch("/api/admin/linkedin-import", {
+                method: "POST", headers: { "X-CSRF-Token": CSRF }, body: new FormData(e.target)
+            });
+            const data = await res.json();
+            document.getElementById("li-status").textContent = data.ok ? `Imported ${data.accepted_count} records.` : (data.error || "Error");
+        });
+    </script>
+    {% endif %}
+</div>
+</body>
+</html>
